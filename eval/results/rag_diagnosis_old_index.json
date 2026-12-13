@@ -1,0 +1,1114 @@
+{
+  "embedding_window_tokens": 384,
+  "chunk_tokens": {
+    "median": 593,
+    "p90": 730,
+    "share_over_window": 0.999
+  },
+  "truncation": {
+    "anchor_visible": 41,
+    "anchor_cut_off": 11,
+    "hit@5_visible": 0.463,
+    "hit@5_cut_off": 0.0
+  },
+  "vocabulary_gap_hit@5": {
+    "user_wording": 0.365,
+    "clinical_query": 0.577,
+    "anchor_text_as_query": 0.462
+  },
+  "median_rank_user_query": 9.0,
+  "sections_outranking_on_misses": [
+    [
+      "other",
+      57
+    ],
+    [
+      "Diagnostic Features",
+      21
+    ],
+    [
+      "Differential Diagnosis",
+      21
+    ],
+    [
+      "Associated Features",
+      19
+    ],
+    [
+      "Development and Course",
+      15
+    ],
+    [
+      "Prevalence",
+      11
+    ],
+    [
+      "Diagnostic Criteria",
+      6
+    ],
+    [
+      "Risk and Prognostic Factors",
+      5
+    ],
+    [
+      "Functional Consequences",
+      3
+    ],
+    [
+      "Comorbidity",
+      3
+    ],
+    [
+      "Culture-Related Diagnostic Issues",
+      2
+    ],
+    [
+      "Specifiers",
+      1
+    ],
+    [
+      "Gender-Related Diagnostic Issues",
+      1
+    ]
+  ],
+  "rows": [
+    {
+      "id": "r001",
+      "topic": "Major Depressive Disorder",
+      "n_target_chunks": 4,
+      "anchor_token_offsets": [
+        336,
+        519,
+        30,
+        454
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 3,
+      "rank_clinical_query": 12,
+      "rank_anchor_query": 7,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "other",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r002",
+      "topic": "Persistent Depressive Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        611,
+        135
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 16,
+      "rank_clinical_query": 5,
+      "rank_anchor_query": 5,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "other",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r003",
+      "topic": "Premenstrual Dysphoric Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        274
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 5,
+      "rank_clinical_query": 6,
+      "rank_anchor_query": 7,
+      "top5_sections_user_query": [
+        "Diagnostic Criteria",
+        "Differential Diagnosis",
+        "Functional Consequences",
+        "Risk and Prognostic Factors",
+        "Diagnostic Criteria"
+      ]
+    },
+    {
+      "id": "r004",
+      "topic": "Bipolar I Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        232
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 36,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 114,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Diagnostic Features",
+        "Differential Diagnosis",
+        "Diagnostic Criteria"
+      ]
+    },
+    {
+      "id": "r005",
+      "topic": "Bipolar II Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        230,
+        437
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 5,
+      "rank_clinical_query": 12,
+      "rank_anchor_query": 5,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "other",
+        "Functional Consequences",
+        "Associated Features",
+        "other"
+      ]
+    },
+    {
+      "id": "r006",
+      "topic": "Cyclothymic Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        251
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 70,
+      "rank_clinical_query": 26,
+      "rank_anchor_query": 117,
+      "top5_sections_user_query": [
+        "other",
+        "Specifiers",
+        "other",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r007",
+      "topic": "Separation Anxiety Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        273
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 27,
+      "rank_clinical_query": 2,
+      "rank_anchor_query": 3,
+      "top5_sections_user_query": [
+        "Prevalence",
+        "Differential Diagnosis",
+        "Diagnostic Features",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r008",
+      "topic": "Specific Phobia",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        422
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 102,
+      "rank_clinical_query": 91,
+      "rank_anchor_query": 176,
+      "top5_sections_user_query": [
+        "other",
+        "Differential Diagnosis",
+        "Diagnostic Features",
+        "Diagnostic Features",
+        "Prevalence"
+      ]
+    },
+    {
+      "id": "r009",
+      "topic": "Social Anxiety Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        251
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 4,
+      "rank_clinical_query": 5,
+      "rank_anchor_query": 6,
+      "top5_sections_user_query": [
+        "other",
+        "Associated Features",
+        "Diagnostic Features",
+        "Diagnostic Criteria",
+        "other"
+      ]
+    },
+    {
+      "id": "r010",
+      "topic": "Panic Disorder",
+      "n_target_chunks": 5,
+      "anchor_token_offsets": [
+        null,
+        null,
+        196,
+        null,
+        null
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 5,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 1,
+      "top5_sections_user_query": [
+        "other",
+        "Differential Diagnosis",
+        "Development and Course",
+        "Comorbidity",
+        "Culture-Related Diagnostic Issues"
+      ]
+    },
+    {
+      "id": "r011",
+      "topic": "Agoraphobia",
+      "n_target_chunks": 7,
+      "anchor_token_offsets": [
+        null,
+        null,
+        null,
+        null,
+        274,
+        null,
+        null
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 3,
+      "rank_clinical_query": 2,
+      "rank_anchor_query": 4,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "other",
+        "Prevalence",
+        "Differential Diagnosis",
+        "other"
+      ]
+    },
+    {
+      "id": "r012",
+      "topic": "Generalized Anxiety Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        232
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 47,
+      "rank_clinical_query": 6,
+      "rank_anchor_query": 18,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "Differential Diagnosis",
+        "Development and Course",
+        "Development and Course",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r013",
+      "topic": "Obsessive-Compulsive Disorder",
+      "n_target_chunks": 4,
+      "anchor_token_offsets": [
+        null,
+        442,
+        476,
+        16
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 18,
+      "rank_clinical_query": 4,
+      "rank_anchor_query": 3,
+      "top5_sections_user_query": [
+        "Differential Diagnosis",
+        "other",
+        "Associated Features",
+        "Development and Course",
+        "Diagnostic Features"
+      ]
+    },
+    {
+      "id": "r014",
+      "topic": "Body Dysmorphic Disorder",
+      "n_target_chunks": 5,
+      "anchor_token_offsets": [
+        195,
+        648,
+        98,
+        568,
+        76
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 2,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Diagnostic Criteria",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r015",
+      "topic": "Hoarding Disorder",
+      "n_target_chunks": 4,
+      "anchor_token_offsets": [
+        null,
+        null,
+        587,
+        109
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 4,
+      "rank_clinical_query": 3,
+      "rank_anchor_query": 3,
+      "top5_sections_user_query": [
+        "other",
+        "Development and Course",
+        "Diagnostic Features",
+        "Specifiers",
+        "Functional Consequences"
+      ]
+    },
+    {
+      "id": "r016",
+      "topic": "Trichotillomania",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        321
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 9,
+      "rank_clinical_query": 9,
+      "rank_anchor_query": 9,
+      "top5_sections_user_query": [
+        "Associated Features",
+        "Prevalence",
+        "Diagnostic Features",
+        "Differential Diagnosis",
+        "Functional Consequences"
+      ]
+    },
+    {
+      "id": "r017",
+      "topic": "Excoriation",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        347
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 6,
+      "rank_clinical_query": 314,
+      "rank_anchor_query": 5,
+      "top5_sections_user_query": [
+        "Differential Diagnosis",
+        "Associated Features",
+        "Functional Consequences",
+        "Diagnostic Criteria",
+        "Development and Course"
+      ]
+    },
+    {
+      "id": "r018",
+      "topic": "Posttraumatic Stress Disorder",
+      "n_target_chunks": 4,
+      "anchor_token_offsets": [
+        378,
+        162,
+        572,
+        87
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 17,
+      "rank_clinical_query": 3,
+      "rank_anchor_query": 6,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Development and Course",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r019",
+      "topic": "Adjustment Disorders",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        546,
+        53
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 2,
+      "rank_clinical_query": 2,
+      "rank_anchor_query": 1,
+      "top5_sections_user_query": [
+        "Specifiers",
+        "Diagnostic Features",
+        "Development and Course",
+        "Prevalence",
+        "other"
+      ]
+    },
+    {
+      "id": "r020",
+      "topic": "Dissociative Identity Disorder",
+      "n_target_chunks": 3,
+      "anchor_token_offsets": [
+        593,
+        87,
+        140
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 21,
+      "rank_clinical_query": 3,
+      "rank_anchor_query": 29,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "other",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r021",
+      "topic": "Depersonalization/Derealization Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        369
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 90,
+      "rank_clinical_query": 6,
+      "rank_anchor_query": 31,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "other",
+        "Development and Course",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r022",
+      "topic": "Somatic Symptom Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        359
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 26,
+      "rank_clinical_query": 8,
+      "rank_anchor_query": 7,
+      "top5_sections_user_query": [
+        "Associated Features",
+        "Associated Features",
+        "other",
+        "Diagnostic Features",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r023",
+      "topic": "Illness Anxiety Disorder",
+      "n_target_chunks": 3,
+      "anchor_token_offsets": [
+        null,
+        null,
+        443
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 23,
+      "rank_clinical_query": 7,
+      "rank_anchor_query": 12,
+      "top5_sections_user_query": [
+        "Associated Features",
+        "other",
+        "Associated Features",
+        "Diagnostic Features",
+        "Risk and Prognostic Factors"
+      ]
+    },
+    {
+      "id": "r024",
+      "topic": "Anorexia Nervosa",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        206,
+        280
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 1,
+      "rank_clinical_query": 2,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Differential Diagnosis",
+        "other",
+        "Diagnostic Criteria"
+      ]
+    },
+    {
+      "id": "r025",
+      "topic": "Bulimia Nervosa",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        169,
+        null
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 4,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 181,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Development and Course",
+        "Diagnostic Features",
+        "Diagnostic Features"
+      ]
+    },
+    {
+      "id": "r026",
+      "topic": "Binge-Eating Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        96
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 6,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Development and Course",
+        "Diagnostic Features",
+        "Development and Course"
+      ]
+    },
+    {
+      "id": "r027",
+      "topic": "Insomnia Disorder",
+      "n_target_chunks": 3,
+      "anchor_token_offsets": [
+        617,
+        86,
+        415
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 8,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 4,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "Prevalence",
+        "Associated Features",
+        "Risk and Prognostic Factors"
+      ]
+    },
+    {
+      "id": "r028",
+      "topic": "Nightmare Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        184,
+        null
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 11,
+      "rank_clinical_query": 3,
+      "rank_anchor_query": 11,
+      "top5_sections_user_query": [
+        "Prevalence",
+        "Comorbidity",
+        "Differential Diagnosis",
+        "Diagnostic Criteria",
+        "Associated Features"
+      ]
+    },
+    {
+      "id": "r029",
+      "topic": "Hypersomnolence Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        369
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 39,
+      "rank_clinical_query": 12,
+      "rank_anchor_query": 9,
+      "top5_sections_user_query": [
+        "other",
+        "Development and Course",
+        "Associated Features",
+        "other",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r030",
+      "topic": "Delusional Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        468,
+        10
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 163,
+      "rank_clinical_query": 2,
+      "rank_anchor_query": 1,
+      "top5_sections_user_query": [
+        "Development and Course",
+        "Differential Diagnosis",
+        "other",
+        "Development and Course",
+        "Diagnostic Features"
+      ]
+    },
+    {
+      "id": "r031",
+      "topic": "Attention-Deficit/Hyperactivity Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        465,
+        419
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 9,
+      "rank_clinical_query": 4,
+      "rank_anchor_query": 8,
+      "top5_sections_user_query": [
+        "other",
+        "other",
+        "other",
+        "Associated Features",
+        "other"
+      ]
+    },
+    {
+      "id": "r032",
+      "topic": "Autism Spectrum Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        413
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 29,
+      "rank_clinical_query": 49,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "other",
+        "Associated Features",
+        "other",
+        "other"
+      ]
+    },
+    {
+      "id": "r033",
+      "topic": "Intermittent Explosive Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        424
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 38,
+      "rank_clinical_query": 13,
+      "rank_anchor_query": 18,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "Prevalence",
+        "other",
+        "Diagnostic Criteria",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r034",
+      "topic": "Alcohol Use Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        476
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 128,
+      "rank_clinical_query": 71,
+      "rank_anchor_query": 128,
+      "top5_sections_user_query": [
+        "Associated Features",
+        "Risk and Prognostic Factors",
+        "other",
+        "Development and Course",
+        "other"
+      ]
+    },
+    {
+      "id": "r035",
+      "topic": "Cannabis Use Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        360
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 38,
+      "rank_clinical_query": 41,
+      "rank_anchor_query": 61,
+      "top5_sections_user_query": [
+        "other",
+        "Differential Diagnosis",
+        "Prevalence",
+        "Associated Features",
+        "other"
+      ]
+    },
+    {
+      "id": "r036",
+      "topic": "Gambling Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        565,
+        12
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 5,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "Development and Course",
+        "other",
+        "Diagnostic Features",
+        "Risk and Prognostic Factors",
+        "Specifiers"
+      ]
+    },
+    {
+      "id": "r037",
+      "topic": "Opioid Use Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        304
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 17,
+      "rank_clinical_query": 12,
+      "rank_anchor_query": 14,
+      "top5_sections_user_query": [
+        "Prevalence",
+        "Differential Diagnosis",
+        "other",
+        "other",
+        "Comorbidity"
+      ]
+    },
+    {
+      "id": "r038",
+      "topic": "Tobacco Use Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        483
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 366,
+      "rank_clinical_query": 168,
+      "rank_anchor_query": 278,
+      "top5_sections_user_query": [
+        "Functional Consequences",
+        "Prevalence",
+        "Culture-Related Diagnostic Issues",
+        "other",
+        "Diagnostic Criteria"
+      ]
+    },
+    {
+      "id": "r039",
+      "topic": "Borderline Personality Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        323,
+        null
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 3,
+      "rank_clinical_query": 5,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "Diagnostic Criteria",
+        "Comorbidity",
+        "Diagnostic Features",
+        "other",
+        "Associated Features"
+      ]
+    },
+    {
+      "id": "r040",
+      "topic": "Narcissistic Personality Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        111
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 2,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 1,
+      "top5_sections_user_query": [
+        "Diagnostic Criteria",
+        "Diagnostic Features",
+        "other",
+        "Differential Diagnosis",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r041",
+      "topic": "Avoidant Personality Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        405,
+        469
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 21,
+      "rank_clinical_query": 16,
+      "rank_anchor_query": 122,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "Associated Features",
+        "Diagnostic Criteria",
+        "Prevalence",
+        "Gender-Related Diagnostic Issues"
+      ]
+    },
+    {
+      "id": "r042",
+      "topic": "Dependent Personality Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        237,
+        86
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 1,
+      "rank_clinical_query": 3,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "Associated Features",
+        "other",
+        "Associated Features",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r043",
+      "topic": "Antisocial Personality Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        138
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 6,
+      "rank_clinical_query": 4,
+      "rank_anchor_query": 23,
+      "top5_sections_user_query": [
+        "Risk and Prognostic Factors",
+        "other",
+        "Associated Features",
+        "Diagnostic Features",
+        "other"
+      ]
+    },
+    {
+      "id": "r044",
+      "topic": "Paranoid Personality Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        550,
+        95
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 4,
+      "rank_clinical_query": 4,
+      "rank_anchor_query": 3,
+      "top5_sections_user_query": [
+        "other",
+        "Development and Course",
+        "Diagnostic Features",
+        "Diagnostic Features",
+        "Associated Features"
+      ]
+    },
+    {
+      "id": "r045",
+      "topic": "Gender Dysphoria",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        185,
+        135
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 3,
+      "rank_clinical_query": 2,
+      "rank_anchor_query": 4,
+      "top5_sections_user_query": [
+        "other",
+        "Diagnostic Features",
+        "Diagnostic Criteria",
+        "other",
+        "Specifiers"
+      ]
+    },
+    {
+      "id": "r046",
+      "topic": "Disruptive Mood Dysregulation Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        546,
+        94
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 4,
+      "rank_clinical_query": 13,
+      "rank_anchor_query": 2,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "Diagnostic Features",
+        "Diagnostic Criteria",
+        "Diagnostic Criteria",
+        "Associated Features"
+      ]
+    },
+    {
+      "id": "r047",
+      "topic": "Kleptomania",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        540,
+        70
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 1,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 1,
+      "top5_sections_user_query": [
+        "Prevalence",
+        "Differential Diagnosis",
+        "Comorbidity",
+        "Diagnostic Features",
+        "other"
+      ]
+    },
+    {
+      "id": "r048",
+      "topic": "Caffeine Withdrawal",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        611,
+        70
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 7,
+      "rank_clinical_query": 1,
+      "rank_anchor_query": 1,
+      "top5_sections_user_query": [
+        "Risk and Prognostic Factors",
+        "Prevalence",
+        "Associated Features",
+        "Differential Diagnosis",
+        "Comorbidity"
+      ]
+    },
+    {
+      "id": "r049",
+      "topic": "Selective Mutism",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        230
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 66,
+      "rank_clinical_query": 5,
+      "rank_anchor_query": 31,
+      "top5_sections_user_query": [
+        "Differential Diagnosis",
+        "Diagnostic Features",
+        "other",
+        "Associated Features",
+        "Development and Course"
+      ]
+    },
+    {
+      "id": "r050",
+      "topic": "Suicidal Behavior Disorder",
+      "n_target_chunks": 2,
+      "anchor_token_offsets": [
+        575,
+        80
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 35,
+      "rank_clinical_query": 9,
+      "rank_anchor_query": 6,
+      "top5_sections_user_query": [
+        "Diagnostic Features",
+        "Culture-Related Diagnostic Issues",
+        "other",
+        "Associated Features",
+        "other"
+      ]
+    },
+    {
+      "id": "r051",
+      "topic": "Nonsuicidal Self-Injury",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        420
+      ],
+      "anchor_visible_to_embedder": false,
+      "rank_user_query": 9,
+      "rank_clinical_query": 10,
+      "rank_anchor_query": 14,
+      "top5_sections_user_query": [
+        "Development and Course",
+        "Differential Diagnosis",
+        "other",
+        "Diagnostic Features",
+        "Differential Diagnosis"
+      ]
+    },
+    {
+      "id": "r052",
+      "topic": "Persistent Complex Bereavement Disorder",
+      "n_target_chunks": 1,
+      "anchor_token_offsets": [
+        178
+      ],
+      "anchor_visible_to_embedder": true,
+      "rank_user_query": 14,
+      "rank_clinical_query": 4,
+      "rank_anchor_query": 8,
+      "top5_sections_user_query": [
+        "Development and Course",
+        "Diagnostic Features",
+        "Differential Diagnosis",
+        "Differential Diagnosis",
+        "Diagnostic Features"
+      ]
+    }
+  ]
+}

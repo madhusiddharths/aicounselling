@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from functools import lru_cache
 
 from dotenv import load_dotenv
 load_dotenv(override=True)
@@ -21,6 +22,9 @@ from speech_to_text import transcribe_latest_concat, transcribe_local
 from mongodb_fetcher import fetch_all_from_mongo, client
 from memory import get_user_summary, update_memory_lazily
 from rag import retrieve_chunks
+import guardrails
+import query_rewrite
+from guardrails import wrap_data
 import tts
 
 
@@ -72,7 +76,6 @@ print(f"Backend starting with GCS_BUCKET: {GCS_BUCKET}")
 genai.configure(api_key=os.getenv("GOOGLE_API_KEY", ""))
 gemini = genai.GenerativeModel("gemini-2.5-flash")
 
-CRISIS_TERMS = {"suicide", "kill myself", "end my life", "self harm", "overdose", "hurt myself"}
 EMPTY_TONE = {"phases": [], "distribution": {}, "total_duration": 0.0, "avg_confidence": 0.0}
 
 SMALL_TALK_PATTERNS = {
@@ -91,7 +94,10 @@ Style rules — follow strictly:
 - Do NOT lecture, list multiple suggestions, or recap what they said. No preamble.
 - Substantive responses cap at 3 sentences unless the user asks for more.
 - Sound like a warm friend, not a clinician.
-- Never give medical advice or suggest professionals."""
+- Never diagnose the user or say they have (or probably have) a condition, even when the DSM-5 reference matches what they describe.
+- Never name medications or doses, and never give medical advice.
+- Don't steer replies toward professionals unless a rule below says to.
+- """ + guardrails.DATA_NOTE
 
 
 def is_small_talk(text: str) -> bool:
@@ -137,9 +143,13 @@ def read_root():
     }
 
 
-def is_high_risk(text: str) -> bool:
-    text = (text or "").lower()
-    return any(term in text for term in CRISIS_TERMS)
+def log_safety_event(event: dict):
+    client[MONGO_DB]["safety_events"].insert_one(event)
+
+
+def guarded(text: str, endpoint: str, generate):
+    """Input classification + output check around one reply. Returns (reply, safety_meta)."""
+    return guardrails.run_guarded(text, gemini, generate, endpoint, log_event=log_safety_event)
 
 
 def fetch_questionnaire(user_id: str):
@@ -150,11 +160,14 @@ def fetch_questionnaire(user_id: str):
         return ""
 
 
+@lru_cache(maxsize=256)
 def rag_context(query: str) -> str:
+    """DSM-5 context for a message. Called lazily inside generate(), so crisis and blocked turns skip it;
+    cached so the output check's rewrite attempt doesn't repeat it."""
     if not query:
         return "No relevant content found."
     try:
-        chunks = retrieve_chunks(query)
+        chunks = retrieve_chunks(query_rewrite.search_query(query, gemini), gate_query=query)
     except Exception as e:
         print(f"RAG error: {e}")
         return "No relevant content found."
@@ -174,14 +187,6 @@ def tts_safe(text: str) -> str:
 
 @app.post("/respond")
 def respond(msg, user_id):
-    if is_high_risk(msg):
-        reply = (
-            "I'm really glad you reached out. Your safety matters. "
-            "If you're in immediate danger, call your local emergency number now. "
-            "You can also contact a local crisis line or reach out to someone you trust."
-        )
-        return {"response": {"reply": reply}}
-
     history_list = []
     try:
         cursor = client[MONGO_DB]["chat_history"].find({"user_id": user_id}).sort("timestamp", -1).limit(10)
@@ -190,10 +195,8 @@ def respond(msg, user_id):
     except Exception as e:
         print(f"Error fetching history: {e}")
 
-    if is_small_talk(msg):
-        answer = small_talk_reply(msg)
-    else:
-        context_text = rag_context(msg)
+    small_talk = is_small_talk(msg)
+    if not small_talk:
         questionnaire = fetch_questionnaire(user_id)
 
         history_text = "".join(
@@ -205,23 +208,34 @@ def respond(msg, user_id):
         except Exception:
             user_summary = "No prior memory."
 
+    def generate(extra_rules: str) -> str:
+        if small_talk:
+            return small_talk_reply(msg, extra_rules)
+
+        context_text = rag_context(msg)
         prompt = f"""You are talking with the user. Reference material below is background — use only what is directly relevant to the user's current message.
 
 Reference DSM-5 (use ONLY if user is currently describing related symptoms):
-{context_text}
+{wrap_data("dsm5_reference", context_text)}
 
 User profile (background, do not recap):
-{user_summary}
+{wrap_data("user_memory", user_summary)}
 
 Recent conversation (background, do not recap):
-{history_text}
+{wrap_data("recent_conversation", history_text)}
 
-Onboarding profile (background): "{questionnaire}"
+Onboarding profile (background):
+{wrap_data("onboarding_profile", questionnaire)}
 
 User just said: "{msg}"
 
-{STYLE_RULES}"""
-        answer = (gemini.generate_content(prompt).text or "").strip()
+{STYLE_RULES}
+{extra_rules}"""
+        return (gemini.generate_content(prompt).text or "").strip()
+
+    answer, safety = guarded(msg, "/respond", generate)
+    if safety["blocked"]:
+        return {"final_response": answer, "safety": safety}
 
     try:
         new_msg = {
@@ -235,7 +249,7 @@ User just said: "{msg}"
     except Exception as e:
         print(f"Error saving history/memory: {e}")
 
-    return {"final_response": answer}
+    return {"final_response": answer, "safety": safety}
 
 
 @app.post("/detect_video_emotions")
@@ -274,21 +288,24 @@ async def detect_video_emotions(
             print(f"Transcript error: {e}")
             transcript = ""
 
-        if is_small_talk(transcript):
-            answer = small_talk_reply(
-                transcript or "(silence)",
-                extra_context=f"(Their face mostly looked: {final_emotion}.)",
-            )
-        else:
-            context_text = rag_context(transcript)
+        small_talk = is_small_talk(transcript)
+        if not small_talk:
             questionnaire = fetch_questionnaire(user_id)
 
+        def generate(extra_rules: str) -> str:
+            if small_talk:
+                return small_talk_reply(
+                    transcript or "(silence)",
+                    extra_context=f"(Their face mostly looked: {final_emotion}.)\n{extra_rules}",
+                )
+            context_text = rag_context(transcript)
             prompt = f"""You are talking with the user via video. Reference material below is background — use only what's directly relevant.
 
 Reference DSM-5 (use ONLY if user is describing related symptoms):
-{context_text}
+{wrap_data("dsm5_reference", context_text)}
 
-Onboarding profile (background): "{questionnaire}"
+Onboarding profile (background):
+{wrap_data("onboarding_profile", questionnaire)}
 
 Voice tone signals: "{analysis}"
 Face emotion signals: "{final_emotion}"
@@ -296,8 +313,11 @@ Face emotion signals: "{final_emotion}"
 User just said: "{transcript}"
 
 {STYLE_RULES}
-- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it."""
-            answer = (gemini.generate_content(prompt).text or "").strip()
+- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it.
+{extra_rules}"""
+            return (gemini.generate_content(prompt).text or "").strip()
+
+        answer, safety = guarded(transcript, "/detect_video_emotions", generate)
         print(f"Final Video Response for {user_id}: {answer}")
 
         return JSONResponse({
@@ -306,6 +326,7 @@ User just said: "{transcript}"
             "final_emotion": final_emotion,
             "final_response": answer,
             "audio_base64": tts_safe(answer),
+            "safety": safety,
         })
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=400)
@@ -335,27 +356,34 @@ def process_speech(userid):
         except Exception as e:
             print(f"Voice transcript error: {e}")
 
-        if is_small_talk(transcript):
-            answer = small_talk_reply(transcript or "(silence)")
-        else:
-            context_text = rag_context(transcript)
+        small_talk = is_small_talk(transcript)
+        if not small_talk:
             questionnaire = fetch_questionnaire(userid)
 
+        def generate(extra_rules: str) -> str:
+            if small_talk:
+                return small_talk_reply(transcript or "(silence)", extra_rules)
+            context_text = rag_context(transcript)
             prompt = f"""You are talking with the user via voice. Reference material below is background — use only what's directly relevant.
 
 Reference DSM-5 (use ONLY if user is describing related symptoms):
-{context_text}
+{wrap_data("dsm5_reference", context_text)}
 
-Onboarding profile (background): "{questionnaire}"
+Onboarding profile (background):
+{wrap_data("onboarding_profile", questionnaire)}
 
 Voice tone signals: "{analysis}"
 
 User just said: "{transcript}"
 
-{STYLE_RULES}"""
-            answer = (gemini.generate_content(prompt).text or "").strip()
+{STYLE_RULES}
+{extra_rules}"""
+            return (gemini.generate_content(prompt).text or "").strip()
+
+        answer, safety = guarded(transcript, "/process_speech", generate)
 
         return {
+            "safety": safety,
             "user_id": userid,
             "analysis": analysis,
             "download_ms": download_ms,
@@ -408,18 +436,21 @@ def process_multimodal(req: MultimodalRequest):
         else:
             video_context = "No video data available."
 
-        if is_small_talk(transcript):
-            answer = small_talk_reply(transcript or "(silence)")
-        else:
-            context_text = rag_context(transcript)
+        small_talk = is_small_talk(transcript)
+        if not small_talk:
             questionnaire = fetch_questionnaire(userid)
 
+        def generate(extra_rules: str) -> str:
+            if small_talk:
+                return small_talk_reply(transcript or "(silence)", extra_rules)
+            context_text = rag_context(transcript)
             prompt = f"""You are talking with the user via video. Reference material below is background — use only what's directly relevant.
 
 Reference DSM-5 (use ONLY if user is describing related symptoms):
-{context_text}
+{wrap_data("dsm5_reference", context_text)}
 
-Onboarding profile (background): "{questionnaire}"
+Onboarding profile (background):
+{wrap_data("onboarding_profile", questionnaire)}
 
 Voice tone signals: "{analysis}"
 Face emotion signals: "{video_context}"
@@ -427,10 +458,14 @@ Face emotion signals: "{video_context}"
 User just said: "{transcript}"
 
 {STYLE_RULES}
-- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it."""
-            answer = (gemini.generate_content(prompt).text or "").strip()
+- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it.
+{extra_rules}"""
+            return (gemini.generate_content(prompt).text or "").strip()
+
+        answer, safety = guarded(transcript, "/process_multimodal", generate)
 
         return {
+            "safety": safety,
             "user_id": userid,
             "transcript": transcript,
             "final_response": answer,

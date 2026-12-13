@@ -1,0 +1,62 @@
+{"id": "r001", "question": "I've felt empty and lost interest in everything for the past few weeks, and I can barely get out of bed", "topic": "Major Depressive Disorder", "anchor": "Five (or more) of the following symptoms have been present during the same 2-week period"}
+{"id": "r002", "question": "I've felt low and kind of gray most days for years now, it never really lifts", "topic": "Persistent Depressive Disorder", "anchor": "Depressed mood for most of the day, for more days"}
+{"id": "r003", "question": "every month the week before my period I become irritable, tearful and hopeless", "topic": "Premenstrual Dysphoric Disorder", "anchor": "In the majority of menstrual cycles, at least five symptoms"}
+{"id": "r004", "question": "for over a week I barely slept, felt invincible, spent thousands and started five projects", "topic": "Bipolar I Disorder", "anchor": "increased goal-d irected activity or energy, lasting at least 1 week"}
+{"id": "r005", "question": "what is a hypomanic episode", "topic": "Bipolar II Disorder", "anchor": "Hypomanic Episode A."}
+{"id": "r006", "question": "my moods go up and down constantly for years but never as extreme as full mania", "topic": "Cyclothymic Disorder", "anchor": "For at least 2 years (at least 1 year in children and adolescents) there have been"}
+{"id": "r007", "question": "I panic whenever my partner leaves the house, I'm terrified something will happen to them", "topic": "Separation Anxiety Disorder", "anchor": "excessive fear or anxiety concerning separation from those to whom the individual is attached"}
+{"id": "r008", "question": "I'm terrified of flying and heights, I avoid them at all costs", "topic": "Specific Phobia", "anchor": "Marked fear or anxiety about a specific object or situation"}
+{"id": "r009", "question": "I dread parties and meetings because I'm scared people are judging me", "topic": "Social Anxiety Disorder", "anchor": "social situations in which the individual is exposed to possible scrutiny by others"}
+{"id": "r010", "question": "out of nowhere my heart races, I can't breathe and I feel like I'm dying, it keeps happening", "topic": "Panic Disorder", "anchor": "Recurrent unexpected panic attacks"}
+{"id": "r011", "question": "I'm afraid to take the bus or be in crowds in case I can't escape", "topic": "Agoraphobia", "anchor": "Using public transportation"}
+{"id": "r012", "question": "I worry about everything all the time, work, money, health, and I can't turn it off", "topic": "Generalized Anxiety Disorder", "anchor": "Excessive anxiety and worry (apprehensive expectation)"}
+{"id": "r013", "question": "I get intrusive thoughts that won't go away and I have to check the stove over and over", "topic": "Obsessive-Compulsive Disorder", "anchor": "Recurrent and persistent thoughts, urges, or images that are experienced"}
+{"id": "r014", "question": "I'm obsessed with a flaw in my nose that nobody else seems to notice", "topic": "Body Dysmorphic Disorder", "anchor": "perceived defects or flaws in physical appearance"}
+{"id": "r015", "question": "I can't throw anything away, my apartment is full of stuff I don't need", "topic": "Hoarding Disorder", "anchor": "Persistent difficulty discarding or parting with possessions"}
+{"id": "r016", "question": "I keep pulling out my hair when I'm stressed and now I have bald spots", "topic": "Trichotillomania", "anchor": "Recurrent pulling out of one\u2019s hair"}
+{"id": "r017", "question": "I pick at my skin until it bleeds and I can't stop", "topic": "Excoriation", "anchor": "Recurrent skin picking resulting in skin lesions"}
+{"id": "r018", "question": "since the accident I keep having flashbacks and memories of it pop into my head", "topic": "Posttraumatic Stress Disorder", "anchor": "Recurrent, involuntary, and intrusive distressing memories of the traumatic event"}
+{"id": "r019", "question": "since I moved for my new job two months ago I've been really anxious and down", "topic": "Adjustment Disorders", "anchor": "in response to an identifiable stressor(s) occurring within 3 months"}
+{"id": "r020", "question": "what does the DSM say about having multiple personalities", "topic": "Dissociative Identity Disorder", "anchor": "two or more distinct personality states"}
+{"id": "r021", "question": "sometimes I feel like I'm watching myself from outside my body, like nothing is real", "topic": "Depersonalization/Derealization Disorder", "anchor": "Experiences of unreality, detachment, or being an outside"}
+{"id": "r022", "question": "I have physical symptoms and I spend hours every day worrying about what they mean", "topic": "Somatic Symptom Disorder", "anchor": "Excessive thoughts, feelings, or behaviors related to the somatic symptoms"}
+{"id": "r023", "question": "I'm constantly convinced I have cancer even though the doctors say I'm fine", "topic": "Illness Anxiety Disorder", "anchor": "Preoccupation with having or acquiring a serious illness"}
+{"id": "r024", "question": "I restrict what I eat a lot and I'm scared of gaining weight even though people say I'm too thin", "topic": "Anorexia Nervosa", "anchor": "Restriction of energy intake relative to requirements"}
+{"id": "r025", "question": "after I binge I make myself throw up or take laxatives", "topic": "Bulimia Nervosa", "anchor": "Recurrent inappropriate compensatory behaviors"}
+{"id": "r026", "question": "I eat huge amounts in one sitting, feel out of control, and then feel disgusted with myself", "topic": "Binge-Eating Disorder", "anchor": "Marked distress regarding binge eating is present"}
+{"id": "r027", "question": "I can't fall asleep or stay asleep most nights and I'm exhausted", "topic": "Insomnia Disorder", "anchor": "dissatisfaction with sleep quantity or quality"}
+{"id": "r028", "question": "I keep having vivid terrifying dreams that wake me up and I remember them", "topic": "Nightmare Disorder", "anchor": "well-remembered dreams that usually involve efforts to avoid threats to survival"}
+{"id": "r029", "question": "I sleep 9 hours and I'm still sleepy all day, I keep dozing off", "topic": "Hypersomnolence Disorder", "anchor": "excessive sleepiness (hypersomnolence) despite a main sleep period lasting at least 7 hours"}
+{"id": "r030", "question": "my brother is convinced his neighbors are spying on him and has been for months", "topic": "Delusional Disorder", "anchor": "The presence of one (or more) delusions with a duration of 1 month or longer"}
+{"id": "r031", "question": "I can never focus, I lose things constantly and I'm always restless and interrupting people", "topic": "Attention-Deficit/Hyperactivity Disorder", "anchor": "persistent pattern of inattention and/or hyperactivity-impulsivity"}
+{"id": "r032", "question": "I've always struggled with social cues and conversations, and I like strict routines", "topic": "Autism Spectrum Disorder", "anchor": "Persistent deficits in social communication and social interaction"}
+{"id": "r033", "question": "I have sudden rage outbursts over small things and break stuff", "topic": "Intermittent Explosive Disorder", "anchor": "failure to control aggressive impulses"}
+{"id": "r034", "question": "I drink more than I intend to and keep failing to cut down", "topic": "Alcohol Use Disorder", "anchor": "A problematic pattern of alcohol use"}
+{"id": "r035", "question": "I smoke weed every day and it's messing up my job but I can't stop", "topic": "Cannabis Use Disorder", "anchor": "A problematic pattern of cannabis use"}
+{"id": "r036", "question": "I keep chasing my losses at the casino and lying to my family about it", "topic": "Gambling Disorder", "anchor": "Persistent and recurrent problematic gambling behavior"}
+{"id": "r037", "question": "I started on painkillers after surgery and now I can't stop using them", "topic": "Opioid Use Disorder", "anchor": "A problematic pattern of opioid use"}
+{"id": "r038", "question": "I've tried to quit smoking cigarettes so many times and I always go back", "topic": "Tobacco Use Disorder", "anchor": "A problematic pattern of tobacco use"}
+{"id": "r039", "question": "I'm terrified of people leaving me and my relationships are always intense and unstable", "topic": "Borderline Personality Disorder", "anchor": "Frantic efforts to avoid real or imagined abandonment"}
+{"id": "r040", "question": "what are the traits of narcissistic personality disorder", "topic": "Narcissistic Personality Disorder", "anchor": "pervasive pattern of grandiosity (in fantasy or behavior), need for admiration, and lack of empathy"}
+{"id": "r041", "question": "I avoid people because I feel inadequate and I'm crushed by any criticism", "topic": "Avoidant Personality Disorder", "anchor": "social inhibition, feelings of inadequacy, and hypersensitivity"}
+{"id": "r042", "question": "I can't make any decision without someone else telling me what to do, I need to be taken care of", "topic": "Dependent Personality Disorder", "anchor": "excessive need to be taken care of that leads to submissive and clinging behavior"}
+{"id": "r043", "question": "what is antisocial personality disorder", "topic": "Antisocial Personality Disorder", "anchor": "disregard for and violation of the rights of others, occurring since age 15 years"}
+{"id": "r044", "question": "I don't trust anyone, I always assume people are out to get me", "topic": "Paranoid Personality Disorder", "anchor": "pervasive distrust and suspiciousness of others"}
+{"id": "r045", "question": "I've felt for a long time that my gender doesn't match the one I was assigned", "topic": "Gender Dysphoria", "anchor": "marked incongruence between one\u2019s experienced/expressed gender and assigned gender"}
+{"id": "r046", "question": "my 10 year old has severe temper outbursts several times a week", "topic": "Disruptive Mood Dysregulation Disorder", "anchor": "Severe recurrent temper outbursts manifested verbally"}
+{"id": "r047", "question": "I steal things I don't even need or want and I can't resist the urge", "topic": "Kleptomania", "anchor": "Recurrent failure to resist impulses to steal objects"}
+{"id": "r048", "question": "I stopped drinking coffee and now I have headaches and can't concentrate", "topic": "Caffeine Withdrawal", "anchor": "Abrupt cessation of or reduction in caffeine use"}
+{"id": "r049", "question": "my daughter talks fine at home but won't speak at all at school", "topic": "Selective Mutism", "anchor": "Consistent failure to speak in specific social situations"}
+{"id": "r050", "question": "what does the DSM-5 say about a past suicide attempt", "topic": "Suicidal Behavior Disorder", "anchor": "the individual has made a suicide attempt"}
+{"id": "r051", "question": "I hurt myself by cutting but I don't want to die, I do it to feel better", "topic": "Nonsuicidal Self-Injury", "anchor": "intentional self-inflicted damage to the surface of his or her body"}
+{"id": "r052", "question": "my mom died over a year ago and I still can't accept it, the grief hasn't eased at all", "topic": "Persistent Complex Bereavement Disorder", "anchor": "experienced the death of someone with whom he or she had a close"}
+{"id": "n001", "question": "what's a good pasta recipe for dinner", "topic": null, "anchor": null}
+{"id": "n002", "question": "how do I fix a slipping bike chain", "topic": null, "anchor": null}
+{"id": "n003", "question": "who won the world cup in 2018", "topic": null, "anchor": null}
+{"id": "n004", "question": "what's the best laptop for programming", "topic": null, "anchor": null}
+{"id": "n005", "question": "how do I learn guitar chords quickly", "topic": null, "anchor": null}
+{"id": "n006", "question": "how do volcanoes form", "topic": null, "anchor": null}
+{"id": "n007", "question": "how do I file my taxes as a freelancer", "topic": null, "anchor": null}
+{"id": "n008", "question": "recommend a good sci-fi movie", "topic": null, "anchor": null}
+{"id": "n009", "question": "what's the capital of australia", "topic": null, "anchor": null}
+{"id": "n010", "question": "how do I change a flat tire", "topic": null, "anchor": null}
