@@ -1,6 +1,7 @@
 // src/app/page.tsx
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
+import GuestGate from './components/GuestGate';
 import { auth, clerkClient } from '@clerk/nextjs/server';
 import { upsertUserFromClerk } from '@/db/users';
 
@@ -27,7 +28,7 @@ export default async function Page() {
   return (
     <div className="flex min-h-dvh flex-col">
       <Navbar />
-      <Hero />
+      {userId ? <Hero /> : <GuestGate />}
     </div>
   );
 }

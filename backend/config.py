@@ -16,6 +16,13 @@ ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "
 DAILY_USER_LIMIT = int(os.getenv("DAILY_USER_LIMIT", "40"))
 DAILY_TOTAL_LIMIT = int(os.getenv("DAILY_TOTAL_LIMIT", "300"))
 
+# Guests: people who use the demo without signing in. Off unless switched on.
+GUEST_ACCESS = os.getenv("GUEST_ACCESS", "false").lower() == "true"
+# Per network (IP address) and for all guests together. Keep the second below DAILY_TOTAL_LIMIT,
+# so guests can't use up the turns of signed-in users.
+DAILY_GUEST_LIMIT = int(os.getenv("DAILY_GUEST_LIMIT", "10"))
+DAILY_ALL_GUESTS_LIMIT = int(os.getenv("DAILY_ALL_GUESTS_LIMIT", "100"))
+
 MAX_MESSAGE_CHARS = 2000
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_AUDIO_SECONDS = 120

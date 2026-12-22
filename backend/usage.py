@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pymongo import ReturnDocument
 
 import config
+from auth import Caller
 
 log = logging.getLogger("usage")
 
@@ -25,14 +26,17 @@ def _increment(db, key: str, now: datetime) -> int:
     return doc["count"]
 
 
-def allow_turn(db, user_id: str) -> bool:
-    """Count one turn and say whether it is within both daily caps. Errors propagate, so no count means no spend."""
+def allow_turn(db, caller: Caller) -> bool:
+    """Count one turn and say whether it is within every daily cap. Errors propagate, so no count means no spend."""
     now = datetime.now(timezone.utc)
     day = now.strftime("%Y-%m-%d")
-    # The user's cap comes first so one user over their limit can't use up everyone's.
-    if _increment(db, f"{day}:user:{user_id}", now) > config.DAILY_USER_LIMIT:
-        return False
-    return _increment(db, f"{day}:total", now) <= config.DAILY_TOTAL_LIMIT
+    # Narrowest cap first, so one caller over their limit can't use up everyone's.
+    if caller.user_id:
+        caps = [(f"user:{caller.user_id}", config.DAILY_USER_LIMIT)]
+    else:
+        caps = [(f"guest:{caller.guest_network}", config.DAILY_GUEST_LIMIT), ("guests", config.DAILY_ALL_GUESTS_LIMIT)]
+    caps.append(("total", config.DAILY_TOTAL_LIMIT))
+    return all(_increment(db, f"{day}:{name}", now) <= limit for name, limit in caps)
 
 
 def ensure_indexes(db) -> None:

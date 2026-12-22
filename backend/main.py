@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from audio_input import uploaded_wav
-from auth import current_user
+from auth import Caller, current_caller
 from process_audio_tone import SpeechProcessor
 from speech_to_text import transcribe_local
 from mongodb_fetcher import fetch_all_from_mongo, client
@@ -124,7 +124,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=config.ALLOWED_ORIGINS,
     allow_methods=["POST"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Guest"],
 )
 
 usage.ensure_indexes(client[MONGO_DB])
@@ -178,9 +178,9 @@ def tts_safe(text: str) -> str:
         return ""
 
 
-def over_limit(user_id: str) -> bool:
+def over_limit(caller: Caller) -> bool:
     try:
-        return not usage.allow_turn(client[MONGO_DB], user_id)
+        return not usage.allow_turn(client[MONGO_DB], caller)
     except Exception as e:
         # Without a count there is no cap, so refuse rather than spend.
         logging.error("usage check failed: %s", e)
@@ -195,34 +195,47 @@ def limit_response(text: str = "") -> dict:
     return {"final_response": usage.LIMIT_REPLY, "safety": {"label": "limit", "blocked": True}}
 
 
+class Turn(BaseModel):
+    user: str = Field(max_length=config.MAX_MESSAGE_CHARS)
+    assistant: str = Field(max_length=config.MAX_MESSAGE_CHARS)
+
+
 class RespondRequest(BaseModel):
     message: str = Field(min_length=1, max_length=config.MAX_MESSAGE_CHARS)
+    # Guests only: the conversation so far. It lives in their browser because guest chats aren't saved.
+    history: list[Turn] = Field(default=[], max_length=10)
+
+
+def saved_history(user_id: str) -> list[dict]:
+    try:
+        cursor = client[MONGO_DB]["chat_history"].find({"user_id": user_id}).sort("timestamp", -1).limit(10)
+        return list(cursor)[::-1]
+    except Exception as e:
+        print(f"Error fetching history: {e}")
+        return []
 
 
 @app.post("/respond")
-def respond(req: RespondRequest, user_id: str = Depends(current_user)):
-    msg = req.message
-    if over_limit(user_id):
+def respond(req: RespondRequest, caller: Caller = Depends(current_caller)):
+    msg, user_id = req.message, caller.user_id
+    if over_limit(caller):
         return limit_response(msg)
 
-    history_list = []
-    try:
-        cursor = client[MONGO_DB]["chat_history"].find({"user_id": user_id}).sort("timestamp", -1).limit(10)
-        history_list = list(cursor)
-        history_list.reverse()
-    except Exception as e:
-        print(f"Error fetching history: {e}")
+    if user_id:
+        history_list = saved_history(user_id)
+    else:
+        history_list = [{"user_msg": t.user, "assistant_msg": t.assistant} for t in req.history]
 
     small_talk = is_small_talk(msg)
     if not small_talk:
-        questionnaire = fetch_questionnaire(user_id)
+        questionnaire = fetch_questionnaire(user_id) if user_id else ""
 
         history_text = "".join(
             f"\nUser: {h.get('user_msg')}\nAssistant: {h.get('assistant_msg')}" for h in history_list
         )
 
         try:
-            user_summary = get_user_summary(user_id)
+            user_summary = get_user_summary(user_id) if user_id else "No prior memory."
         except Exception:
             user_summary = "No prior memory."
 
@@ -252,7 +265,7 @@ User just said: "{msg}"
         return (gemini.generate_content(prompt).text or "").strip()
 
     answer, safety = guarded(msg, "/respond", generate)
-    if safety["blocked"]:
+    if safety["blocked"] or not user_id:
         return {"final_response": answer, "safety": safety}
 
     try:
@@ -271,9 +284,9 @@ User just said: "{msg}"
     return {"final_response": answer, "safety": safety}
 
 
-def spoken_turn(file: UploadFile, user_id: str, endpoint: str, medium: str, face_emotions: list[str] | None) -> dict:
+def spoken_turn(file: UploadFile, caller: Caller, endpoint: str, medium: str, face_emotions: list[str] | None) -> dict:
     """One voice or video turn: tone + transcript from the recording, then a guarded reply with speech."""
-    if over_limit(user_id):
+    if over_limit(caller):
         return limit_response()
 
     with uploaded_wav(file) as wav:
@@ -293,7 +306,7 @@ def spoken_turn(file: UploadFile, user_id: str, endpoint: str, medium: str, face
 
     small_talk = is_small_talk(transcript)
     if not small_talk:
-        questionnaire = fetch_questionnaire(user_id)
+        questionnaire = fetch_questionnaire(caller.user_id) if caller.user_id else ""
 
     def generate(extra_rules: str) -> str:
         if small_talk:
@@ -337,15 +350,15 @@ def parse_face_emotions(raw: str | None) -> list[str]:
 def detect_video_emotions(
     file: UploadFile = File(...),
     client_emotions: str | None = Form(default=None),
-    user_id: str = Depends(current_user),
+    caller: Caller = Depends(current_caller),
 ):
     """Audio of a video session, plus face emotions detected in the browser."""
-    return spoken_turn(file, user_id, "/detect_video_emotions", "video", parse_face_emotions(client_emotions))
+    return spoken_turn(file, caller, "/detect_video_emotions", "video", parse_face_emotions(client_emotions))
 
 
 @app.post("/process_speech")
-def process_speech(file: UploadFile = File(...), user_id: str = Depends(current_user)):
-    return spoken_turn(file, user_id, "/process_speech", "voice", None)
+def process_speech(file: UploadFile = File(...), caller: Caller = Depends(current_caller)):
+    return spoken_turn(file, caller, "/process_speech", "voice", None)
 
 
 if __name__ == "__main__":

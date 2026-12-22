@@ -123,7 +123,8 @@ Root cause, measured by `eval/diagnose_rag.py`: the old 400-word chunks were ~59
 
 ## 🔒 Access, limits and data
 
-- **Sign-in:** every backend route except the health check needs a Clerk session token. The user ID comes from that token.
+- **Sign-in:** every backend route except the health check needs a Clerk session token, or guest access to be on. The user ID comes from that token.
+- **Guests** (off by default, `GUEST_ACCESS`) see a notice first, then get 10 turns a day per network and 100 a day between them (`DAILY_GUEST_LIMIT`, `DAILY_ALL_GUESTS_LIMIT`). Their chats are not saved. Networks are counted by a keyed hash of the IP address, deleted after two days.
 - **Daily caps:** 40 turns per user and 300 in total by default (`DAILY_USER_LIMIT`, `DAILY_TOTAL_LIMIT`). Past the cap, users get a fixed message with crisis contacts.
 - **Recordings** are processed in a temporary file and not stored. The audio is sent to Google for transcription.
 - **Chats** are deleted after 30 days (`CHAT_RETENTION_DAYS`). The profile and memory summary stay until the user deletes their account, which removes everything stored under their ID.

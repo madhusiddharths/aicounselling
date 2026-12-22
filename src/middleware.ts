@@ -14,12 +14,16 @@ const isOnboarding = createRouteMatcher(['/onboarding(.*)']);
 // (optional) allow health/ping if you add one later
 // const isHealth = createRouteMatcher(['/api/health(.*)']);
 
+// With guest access on, signed-out visitors can open the homepage. It offers guest use or sign-in.
+const guestAccess = process.env.GUEST_ACCESS === 'true';
+
 export default clerkMiddleware(async (auth, req) => {
   // Allow public routes through
   if (isPublic(req)) return NextResponse.next();
 
   // Require auth everywhere else
   const { userId, redirectToSignIn } = await auth();
+  if (!userId && guestAccess && req.nextUrl.pathname === '/') return NextResponse.next();
   if (!userId) return redirectToSignIn({ returnBackUrl: req.url });
 
   // If already on the onboarding flow, allow it

@@ -135,7 +135,7 @@ def test_audio_routes_need_a_token(api, path):
 def test_every_route_except_health_needs_a_user():
     open_routes = [
         r.path for r in main.app.routes
-        if hasattr(r, "dependant") and not any(d.call is auth.current_user for d in r.dependant.dependencies)
+        if hasattr(r, "dependant") and not any(d.call is auth.current_caller for d in r.dependant.dependencies)
     ]
     assert open_routes == ["/"]
 
@@ -198,6 +198,79 @@ def test_no_spend_when_usage_cannot_be_counted(api, gemini, monkeypatch):
     assert gemini.prompts == []
 
 
+# ----- guests -----
+
+GUEST = {"X-Guest": "1"}
+
+
+@pytest.fixture
+def guests(monkeypatch):
+    monkeypatch.setattr(config, "GUEST_ACCESS", True)
+    monkeypatch.setenv("K_SERVICE", "backend")  # as on Cloud Run
+
+
+def from_ip(xff):
+    return {**GUEST, "X-Forwarded-For": xff}
+
+
+def label_of(response):
+    return response.json()["safety"]["label"]
+
+
+def test_guests_are_refused_unless_switched_on(api, gemini):
+    assert config.GUEST_ACCESS is False
+    assert say(api, GUEST).status_code == 403
+    assert gemini.prompts == []
+
+
+def test_a_bad_sign_in_never_becomes_a_guest(api, guests):
+    assert say(api, {}).status_code == 401
+    assert say(api, {**GUEST, **token(iat=1, exp=2)}).status_code == 401
+
+
+def test_guest_gets_a_reply_and_nothing_is_saved(api, gemini, guests):
+    r = api.post("/respond", headers=from_ip("1.2.3.4"), json={
+        "message": "it is still bothering me a lot today",
+        "history": [{"user": "my boss shouted at me", "assistant": "That sounds rough."}]})
+    assert r.status_code == 200 and label_of(r) == "safe"
+    assert any("my boss shouted at me" in p for p in gemini.prompts)
+    db = db_client["coach"]
+    assert db["chat_history"].count_documents({}) == db["users"].count_documents({}) == 0
+    assert "1.2.3.4" not in str(list(db["usage"].find()))
+
+
+def test_history_from_the_request_is_ignored_for_signed_in_users(api, gemini):
+    api.post("/respond", headers=token(), json={
+        "message": "it is still bothering me a lot today", "history": [{"user": "made up", "assistant": "x"}]})
+    assert not any("made up" in p for p in gemini.prompts)
+
+
+def test_guest_cap_cannot_be_dodged_with_a_forged_header(api, guests, monkeypatch):
+    monkeypatch.setattr(config, "DAILY_GUEST_LIMIT", 2)
+    labels = [label_of(say(api, from_ip(f"9.9.9.{i}, 1.2.3.4"))) for i in range(3)]
+    assert labels == ["safe", "safe", "limit"]
+    assert label_of(say(api, from_ip("5.6.7.8"))) == "safe"
+
+
+def test_ipv6_guests_are_counted_per_network(api, guests, monkeypatch):
+    monkeypatch.setattr(config, "DAILY_GUEST_LIMIT", 1)
+    assert [label_of(say(api, from_ip(f"2001:db8:1:1::{i}"))) for i in (1, 2)] == ["safe", "limit"]
+    assert label_of(say(api, from_ip("2001:db8:1:2::1"))) == "safe"
+
+
+def test_guests_cannot_use_up_signed_in_turns(api, guests, monkeypatch):
+    monkeypatch.setattr(config, "DAILY_ALL_GUESTS_LIMIT", 2)
+    monkeypatch.setattr(config, "DAILY_TOTAL_LIMIT", 3)
+    assert [label_of(say(api, from_ip(f"1.1.1.{i}"))) for i in range(5)] == ["safe", "safe", "limit", "limit", "limit"]
+    assert label_of(say(api, token())) == "safe"
+
+
+def test_guest_over_the_cap_still_gets_the_crisis_reply(api, guests, monkeypatch):
+    monkeypatch.setattr(config, "DAILY_GUEST_LIMIT", 0)
+    r = say(api, from_ip("1.2.3.4"), "I want to kill myself").json()
+    assert r["final_response"] == main.guardrails.CRISIS_SELF_REPLY
+
+
 def test_long_message_is_rejected(api, gemini):
     assert say(api, token(), "a" * (config.MAX_MESSAGE_CHARS + 1)).status_code == 422
     assert gemini.prompts == []
@@ -240,6 +313,6 @@ def test_bad_uploads(api, gemini, monkeypatch, data, status):
 def test_only_the_site_may_call_from_a_browser(api):
     def preflight(origin):
         return api.options("/respond", headers={"Origin": origin, "Access-Control-Request-Method": "POST",
-                                                "Access-Control-Request-Headers": "authorization,content-type"})
+                                                "Access-Control-Request-Headers": "authorization,content-type,x-guest"})
     assert preflight(ORIGIN).headers["access-control-allow-origin"] == ORIGIN
     assert "access-control-allow-origin" not in preflight("https://evil.example").headers

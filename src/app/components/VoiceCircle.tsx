@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@clerk/nextjs';
-import { postToBackend } from '@/lib/api';
+import { usePostToBackend } from '@/lib/api';
 
 type Props = {
   size?: number;
@@ -11,7 +10,7 @@ type Props = {
 const VoiceCircle: React.FC<Props> = ({
   size = 128,
 }) => {
-  const { getToken } = useAuth();
+  const postToBackend = usePostToBackend();
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +86,7 @@ const VoiceCircle: React.FC<Props> = ({
     try {
       const form = new FormData();
       form.append('file', new File([blob], 'audio_complete.webm', { type: blob.type }));
-      const data = await postToBackend('/process_speech', form, getToken);
+      const data = await postToBackend('/process_speech', form);
 
       if (data.audio_base64 && audioRef.current) {
         audioRef.current.src = `data:audio/mp3;base64,${data.audio_base64}`;

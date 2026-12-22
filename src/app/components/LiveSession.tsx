@@ -2,8 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type * as FaceApi from '@vladmandic/face-api';
-import { useAuth } from '@clerk/nextjs';
-import { postToBackend } from '@/lib/api';
+import { usePostToBackend } from '@/lib/api';
 
 // face-api is dynamically imported (browser-only) so it never runs during SSR.
 // Models live in /public/models and are served statically. Load once per page.
@@ -34,7 +33,7 @@ function pickAudioMime(): string {
 }
 
 export default function LiveSession() {
-    const { getToken } = useAuth();
+    const postToBackend = usePostToBackend();
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
     const [isSessionActive, setIsSessionActive] = useState(false);
@@ -135,7 +134,7 @@ export default function LiveSession() {
             formData.append('file', new File([blob], `session.webm`, { type: blob.type }));
             formData.append('client_emotions', JSON.stringify(emotionsRef.current));
 
-            const data = await postToBackend('/detect_video_emotions', formData, getToken);
+            const data = await postToBackend('/detect_video_emotions', formData);
             setReply(data.final_response || "");
 
             if (data.audio_base64) {

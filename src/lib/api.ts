@@ -1,3 +1,8 @@
+'use client';
+
+import { createContext, useCallback, useContext } from 'react';
+import { useAuth } from '@clerk/nextjs';
+
 const BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
 
 export type BackendReply = {
@@ -5,24 +10,37 @@ export type BackendReply = {
   audio_base64?: string;
 };
 
-/** POST to the Python backend as the signed-in user. Pass getToken from Clerk's useAuth(). */
-export async function postToBackend(
-  path: string,
-  body: FormData | Record<string, unknown>,
-  getToken: () => Promise<string | null>,
-): Promise<BackendReply> {
-  const token = await getToken();
-  if (!token) throw new Error('Not signed in');
+/** True inside the app once a visitor has chosen "Continue as guest". */
+export const GuestContext = createContext(false);
+export const useIsGuest = () => useContext(GuestContext);
 
-  const isForm = body instanceof FormData;
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+/** Returns a function that POSTs to the Python backend as the signed-in user, or as a guest. */
+export function usePostToBackend() {
+  const { getToken } = useAuth();
+  const isGuest = useIsGuest();
+
+  return useCallback(
+    async (path: string, body: FormData | Record<string, unknown>): Promise<BackendReply> => {
+      const headers: Record<string, string> = {};
+      if (isGuest) {
+        headers['X-Guest'] = '1';
+      } else {
+        const token = await getToken();
+        if (!token) throw new Error('Not signed in');
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const isForm = body instanceof FormData;
+      if (!isForm) headers['Content-Type'] = 'application/json';
+
+      const res = await fetch(`${BASE_URL}${path}`, {
+        method: 'POST',
+        headers,
+        body: isForm ? body : JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`Backend returned ${res.status}`);
+      return res.json();
     },
-    body: isForm ? body : JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`Backend returned ${res.status}`);
-  return res.json();
+    [getToken, isGuest],
+  );
 }

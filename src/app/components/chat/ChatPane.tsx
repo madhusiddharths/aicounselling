@@ -15,8 +15,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import type { JSX } from 'react';
-import { useAuth } from '@clerk/nextjs';
-import { postToBackend } from '@/lib/api';
+import { useIsGuest, usePostToBackend } from '@/lib/api';
 
 
 /* ---------- Strong types ---------- */
@@ -38,6 +37,18 @@ type ChatPaneProps = {
 };
 
 /* ---------- Helpers ---------- */
+
+/** The last few question and answer pairs, within the backend's limits. */
+function recentTurns(messages: Message[]): { user: string; assistant: string }[] {
+  const turns: { user: string; assistant: string }[] = [];
+  messages.forEach((m, i) => {
+    const next = messages[i + 1];
+    if (m.sender === 'user' && next?.sender === 'assistant') {
+      turns.push({ user: m.text.slice(0, 2000), assistant: next.text.slice(0, 2000) });
+    }
+  });
+  return turns.slice(-6);
+}
 
 function linkifyText(s: string): string {
   const urlRegex =
@@ -108,7 +119,8 @@ export default function ChatPane({
   const [loading, setLoading] = useState<boolean>(false);
 
   const listRef = useRef<HTMLDivElement>(null);
-  const { getToken } = useAuth();
+  const postToBackend = usePostToBackend();
+  const isGuest = useIsGuest();
   // simple id generator
   const nextId = useMemo(() => {
     let n = 0;
@@ -200,7 +212,11 @@ const handleSend = async (text: string): Promise<void> => {
 
   try {
     // Call backend
-    const data = await postToBackend('/respond', { message: trimmed }, getToken);
+    const data = await postToBackend('/respond', {
+      message: trimmed,
+      // Guest chats aren't saved on the server, so send the recent conversation along.
+      ...(isGuest ? { history: recentTurns(messages) } : {}),
+    });
 
     const replyText: string = data.final_response || "No response generated.";
 

@@ -5,6 +5,7 @@ import { useState, useMemo } from 'react';
 import ChatPane from './chat/ChatPane';
 import SafetyNote from './SafetyNote';
 import { useUser } from '@clerk/nextjs';
+import { useIsGuest } from '@/lib/api';
 import VoiceCircle from './VoiceCircle';
 import LiveSession from './LiveSession';
 
@@ -25,6 +26,8 @@ function coerceMode(s: string | undefined | null): ModeChoice {
 
 export default function Hero() {
   const { user, isLoaded } = useUser();
+  const isGuest = useIsGuest();
+  const canTalk = isGuest || (isLoaded && Boolean(user?.id));
 
   // Initial mode derived from user preferences, but now managed by useState
   const initialMode: ModeChoice = useMemo(() => {
@@ -77,7 +80,7 @@ export default function Hero() {
 
           {mode === 'voice' && (
             <div className="flex min-h-full items-center justify-center p-6">
-              {isLoaded && user?.id ? (
+              {canTalk ? (
                 <VoiceCircle />
               ) : (
                 <p className="text-muted">Sign in to start a voice session.</p>
@@ -87,7 +90,7 @@ export default function Hero() {
 
           {mode === 'video' && (
             <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
-              {isLoaded && user?.id ? (
+              {canTalk ? (
                 <LiveSession />
               ) : (
                 <p className="text-muted">Sign in to start a video session.</p>

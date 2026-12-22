@@ -67,7 +67,7 @@ gcloud run deploy aicounselling-backend --source . \
 ```
 
 `--allow-unauthenticated` lets browsers reach the service. The app checks the Clerk session token itself on every
-route except `/`.
+route except `/`, unless guest access is on.
 
 **Check it:**
 
@@ -100,14 +100,31 @@ Preview deployments can't call the backend, because their addresses aren't in `A
 ## 4. Clerk
 
 1. **Restrictions:** set sign-ups to **Restricted** and invite people by email. Otherwise anyone can register and
-   use up the daily caps.
+   use up the daily caps. Guests don't need an invitation.
 2. **Webhook:** add an endpoint at `https://YOUR-SITE/api/webhooks/clerk` for `user.created`, `user.updated` and
    `user.deleted`. Its signing secret is `CLERK_WEBHOOK_SIGNING_SECRET`. Deleting an account then deletes that user's data.
 3. **Production instance:** the site currently uses Clerk's development instance, which shows a Clerk address at
    sign-in. A production instance needs a domain you own, such as a subdomain of your portfolio's. After switching,
    update the Clerk keys in Vercel, and `CLERK_ISSUER` and `ALLOWED_ORIGINS` on Cloud Run.
 
-## 5. Clean up the old setup
+## 5. Guest access (optional)
+
+Lets people try the app without signing in. It is off until you switch it on in both places:
+
+- **Backend:** `gcloud run services update aicounselling-backend --update-env-vars GUEST_ACCESS=true`
+- **Vercel:** add `GUEST_ACCESS` = `true`, then redeploy.
+
+To stop guests at once, set the backend's to `false`; it takes effect without a rebuild. If you use guest access,
+add `GUEST_ACCESS=true` to the deploy command in step 2 too, because `--set-env-vars` replaces the whole list.
+
+Guests get 10 turns a day per network and 100 a day between them, out of the 300 for everyone. Change these with
+`DAILY_GUEST_LIMIT` and `DAILY_ALL_GUESTS_LIMIT`. People behind one network, such as an office, share an allowance.
+Someone who switches networks gets a new one, so the shared cap is the real limit.
+
+The caps limit model and speech costs. They don't stop someone flooding the service with requests, which still uses
+Cloud Run time. One instance at this size running nonstop would cost about $5 a day, so set the budget alert.
+
+## 6. Clean up the old setup
 
 - Delete the Hugging Face Space. It runs old code with no sign-in check or crisis guardrails, and contains the DSM-5 PDF.
 - Empty the old Cloud Storage bucket. It holds voice recordings, and nothing reads them now.
