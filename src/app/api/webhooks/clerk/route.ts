@@ -2,17 +2,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Webhook } from 'svix';
 import { z } from 'zod';
-import { upsertUserFromClerk } from '@/db/users';
-import { getDb } from '@/lib/mongo';
+import { deleteUserData, upsertUserFromClerk } from '@/db/users';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
-
-// Make the secret non-nullable for TS
-const SECRET = process.env.CLERK_SECRET_KEY!;
-if (!SECRET) {
-  throw new Error('CLERK_WEBHOOK_SECRET is not set');
-}
 
 /* ---------------- Zod schemas ---------------- */
 
@@ -58,6 +51,13 @@ function extractPrimaryEmail(
 /* ---------------- Route handler ---------------- */
 
 export async function POST(req: NextRequest) {
+  // From the endpoint's page in the Clerk dashboard. This is not the Clerk secret key.
+  const secret = process.env.CLERK_WEBHOOK_SIGNING_SECRET;
+  if (!secret) {
+    console.error('[clerk webhook] CLERK_WEBHOOK_SIGNING_SECRET is not set');
+    return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 });
+  }
+
   const payload = await req.text();
 
   // Provide non-empty strings to satisfy svix types
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
 
   try {
     // Verify signature
-    const wh = new Webhook(SECRET); // <-- SECRET is string (not string | undefined)
+    const wh = new Webhook(secret);
     const verified = wh.verify(payload, svixHeaders);
 
     // Parse event envelope safely
@@ -79,8 +79,7 @@ export async function POST(req: NextRequest) {
       // Deleted events have a minimal shape
       const { id } = z.object({ id: z.string() }).parse(event.data);
 
-      const db = await getDb();
-      await db.collection('users').deleteOne({ clerk_user_id: id });
+      await deleteUserData(id);
 
       return NextResponse.json({ ok: true, action: 'deleted', id });
     }
@@ -103,9 +102,9 @@ export async function POST(req: NextRequest) {
       id: user.id,
     });
   } catch (err) {
-    // _err intentionally unused to satisfy eslint no-unused-vars
+    console.error('[clerk webhook] failed:', err);
     return NextResponse.json(
-      { error: 'Webhook verification or parsing failed',err },
+      { error: 'Webhook verification or parsing failed' },
       { status: 400 },
     );
   }

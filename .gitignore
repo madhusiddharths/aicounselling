@@ -34,7 +34,8 @@ ENV/
 /dist/
 /coverage/
 
-# Generated RAG cache (rebuilt from DSM5.pdf on first run)
+# DSM-5 PDF (copyrighted, keep your own local copy) and the index built from it on first run
+backend/DSM5.pdf
 backend/dsm5_chunks.json
 backend/dsm5_embeddings.npy
 backend/dsm5_manifest.json

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { saveOnboarding, upsertUserFromClerk, type OnboardingPayload } from '@/db/users';
 
 const scale = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
-const ageRange = z.enum(['<18', '18-24', '25-35', '40-50', '>50']);
+const ageRange = z.enum(['18-24', '25-35', '40-50', '>50']);
 const mode = z.enum(['text', 'voice', 'video']);
 const yesNoPns = z.enum(['yes', 'no', 'prefer_not_to_say']);
 
@@ -63,13 +63,18 @@ export default async function OnboardingPage() {
 
   // if (clerkUser.publicMetadata?.onboarded) redirect('/');
 
-  await upsertUserFromClerk({
-    clerk_user_id: userId,
-    email: clerkUser.primaryEmailAddress?.emailAddress ?? null,
-    first_name: clerkUser.firstName ?? null,
-    last_name: clerkUser.lastName ?? null,
-    image_url: clerkUser.imageUrl ?? null,
-  });
+  // The form can still be shown if the database is down; saving it below reports the failure.
+  try {
+    await upsertUserFromClerk({
+      clerk_user_id: userId,
+      email: clerkUser.primaryEmailAddress?.emailAddress ?? null,
+      first_name: clerkUser.firstName ?? null,
+      last_name: clerkUser.lastName ?? null,
+      image_url: clerkUser.imageUrl ?? null,
+    });
+  } catch (err) {
+    console.error('[onboarding] could not sync user to the database:', err);
+  }
 
   // ----- server action -----
   async function submit(formData: FormData) {

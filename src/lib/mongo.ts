@@ -1,12 +1,5 @@
 // src/lib/mongo.ts
-import { MongoClient, Db, Collection } from 'mongodb';
-
-const uri = process.env.MONGODB_URI;
-const dbName = process.env.MONGO_DB ?? 'coach';
-
-if (!uri) {
-  throw new Error('MONGODB_URI is not set');
-}
+import { MongoClient, Db, Collection, type Document } from 'mongodb';
 
 // Global promise cache (Next.js hot-reload safe)
 declare global {
@@ -14,22 +7,27 @@ declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
 
-const client = new MongoClient(uri, { maxPoolSize: 5 });
-const clientPromise: Promise<MongoClient> =
-  global._mongoClientPromise ?? client.connect();
-
-if (!global._mongoClientPromise) {
-  global._mongoClientPromise = clientPromise;
+/** Connect on first use, so `next build` doesn't need the database. */
+function getClient(): Promise<MongoClient> {
+  if (!global._mongoClientPromise) {
+    const uri = process.env.MONGODB_URI;
+    if (!uri) throw new Error('MONGODB_URI is not set');
+    global._mongoClientPromise = new MongoClient(uri, { maxPoolSize: 5 }).connect().catch((err) => {
+      global._mongoClientPromise = undefined; // let the next request try again
+      throw err;
+    });
+  }
+  return global._mongoClientPromise;
 }
 
 /** Get the database instance. */
 export async function getDb(): Promise<Db> {
-  const c = await clientPromise;
-  return c.db(dbName);
+  const c = await getClient();
+  return c.db(process.env.MONGO_DB ?? 'coach');
 }
 
 /** Get a strongly-typed collection. */
-export async function getCollection<TSchema extends Record<string, unknown>>(
+export async function getCollection<TSchema extends Document>(
   name: string,
 ): Promise<Collection<TSchema>> {
   const db = await getDb();

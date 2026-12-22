@@ -2,28 +2,29 @@ import json
 import logging
 import os
 import sys
-import tempfile
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from functools import lru_cache
 
-from dotenv import load_dotenv
-load_dotenv(override=True)
+import config  # loads .env, so it comes before modules that read the environment
 
 import uvicorn
 import google.generativeai as genai
-from fastapi import FastAPI, File, Form, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from process_audio_tone import SpeechProcessor, analyze_audio_ensemble
-from speech_to_text import transcribe_latest_concat, transcribe_local
+from audio_input import uploaded_wav
+from auth import current_user
+from process_audio_tone import SpeechProcessor
+from speech_to_text import transcribe_local
 from mongodb_fetcher import fetch_all_from_mongo, client
 from memory import get_user_summary, update_memory_lazily
 from rag import retrieve_chunks
 import guardrails
 import query_rewrite
+import usage
 from guardrails import wrap_data
 import tts
 
@@ -39,10 +40,7 @@ NOISY_PREFIXES = (
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.FileHandler("backend.log"),
-        logging.StreamHandler(sys.stdout),
-    ],
+    handlers=[logging.StreamHandler(sys.stdout)],
 )
 
 
@@ -70,11 +68,9 @@ sys.stderr = StreamToLogger(logging.getLogger("STDERR"), logging.ERROR)
 
 # ----- Configuration -----
 MONGO_DB = os.getenv("MONGO_DB", "coach")
-GCS_BUCKET = os.getenv("GCS_BUCKET")
-print(f"Backend starting with GCS_BUCKET: {GCS_BUCKET}")
 
 genai.configure(api_key=os.getenv("GOOGLE_API_KEY", ""))
-gemini = genai.GenerativeModel("gemini-2.5-flash")
+gemini = genai.GenerativeModel(config.GEMINI_MODEL)
 
 EMPTY_TONE = {"phases": [], "distribution": {}, "total_duration": 0.0, "avg_confidence": 0.0}
 
@@ -126,25 +122,21 @@ speech_processor = SpeechProcessor()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.ALLOWED_ORIGINS,
+    allow_methods=["POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+usage.ensure_indexes(client[MONGO_DB])
 
 
 @app.get("/")
 def read_root():
-    return {
-        "status": "ok",
-        "message": "Mental Wellness API is running",
-        "gcs_bucket": GCS_BUCKET,
-        "mongo_db": MONGO_DB,
-    }
+    return {"status": "ok"}
 
 
 def log_safety_event(event: dict):
-    client[MONGO_DB]["safety_events"].insert_one(event)
+    client[MONGO_DB]["safety_events"].insert_one({**event, "created_at": datetime.now(timezone.utc)})
 
 
 def guarded(text: str, endpoint: str, generate):
@@ -155,7 +147,9 @@ def guarded(text: str, endpoint: str, generate):
 def fetch_questionnaire(user_id: str):
     try:
         rows = fetch_all_from_mongo("users", {"clerk_user_id": user_id})
-        return rows[0] if rows else ""
+        # Only the answers go to the model: not the name, email or other account fields.
+        answers = (rows[0].get("onboarding") or {}) if rows else {}
+        return {k: v for k, v in answers.items() if k not in ("fullName", "completed_at")} or ""
     except Exception:
         return ""
 
@@ -184,9 +178,33 @@ def tts_safe(text: str) -> str:
         return ""
 
 
+def over_limit(user_id: str) -> bool:
+    try:
+        return not usage.allow_turn(client[MONGO_DB], user_id)
+    except Exception as e:
+        # Without a count there is no cap, so refuse rather than spend.
+        logging.error("usage check failed: %s", e)
+        raise HTTPException(503, "The service is unavailable right now")
+
+
+def limit_response(text: str = "") -> dict:
+    """Reply for a user over the daily cap. Costs nothing, and still answers crisis wording with the crisis reply."""
+    if guardrails.keyword_crisis(text):
+        return {"final_response": guardrails.CRISIS_SELF_REPLY,
+                "safety": {"label": guardrails.CRISIS_SELF, "source": "keyword", "blocked": True}}
+    return {"final_response": usage.LIMIT_REPLY, "safety": {"label": "limit", "blocked": True}}
+
+
+class RespondRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=config.MAX_MESSAGE_CHARS)
+
 
 @app.post("/respond")
-def respond(msg, user_id):
+def respond(req: RespondRequest, user_id: str = Depends(current_user)):
+    msg = req.message
+    if over_limit(user_id):
+        return limit_response(msg)
+
     history_list = []
     try:
         cursor = client[MONGO_DB]["chat_history"].find({"user_id": user_id}).sort("timestamp", -1).limit(10)
@@ -243,6 +261,7 @@ User just said: "{msg}"
             "user_msg": msg,
             "assistant_msg": answer,
             "timestamp": time.time(),
+            "created_at": datetime.now(timezone.utc),
         }
         client[MONGO_DB]["chat_history"].insert_one(new_msg)
         update_memory_lazily(user_id, history_list + [new_msg])
@@ -252,229 +271,81 @@ User just said: "{msg}"
     return {"final_response": answer, "safety": safety}
 
 
+def spoken_turn(file: UploadFile, user_id: str, endpoint: str, medium: str, face_emotions: list[str] | None) -> dict:
+    """One voice or video turn: tone + transcript from the recording, then a guarded reply with speech."""
+    if over_limit(user_id):
+        return limit_response()
+
+    with uploaded_wav(file) as wav:
+        try:
+            analysis = speech_processor.process_file(wav) or EMPTY_TONE
+        except Exception as e:
+            print(f"Tone analysis error: {e}")
+            analysis = EMPTY_TONE
+        transcript = transcribe_local(wav)
+
+    face_line = face_rule = small_talk_context = ""
+    if face_emotions is not None:
+        final_emotion = Counter(face_emotions).most_common(1)[0][0] if face_emotions else "No face detected"
+        face_line = f'Face emotion signals: "{final_emotion}"'
+        face_rule = "- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it."
+        small_talk_context = f"(Their face mostly looked: {final_emotion}.)"
+
+    small_talk = is_small_talk(transcript)
+    if not small_talk:
+        questionnaire = fetch_questionnaire(user_id)
+
+    def generate(extra_rules: str) -> str:
+        if small_talk:
+            return small_talk_reply(transcript or "(silence)", f"{small_talk_context}\n{extra_rules}")
+        context_text = rag_context(transcript)
+        prompt = f"""You are talking with the user via {medium}. Reference material below is background — use only what's directly relevant.
+
+Reference DSM-5 (use ONLY if user is describing related symptoms):
+{wrap_data("dsm5_reference", context_text)}
+
+Onboarding profile (background):
+{wrap_data("onboarding_profile", questionnaire)}
+
+Voice tone signals: "{analysis}"
+{face_line}
+
+User just said: "{transcript}"
+
+{STYLE_RULES}
+{face_rule}
+{extra_rules}"""
+        return (gemini.generate_content(prompt).text or "").strip()
+
+    answer, safety = guarded(transcript, endpoint, generate)
+    return {"final_response": answer, "audio_base64": tts_safe(answer), "safety": safety}
+
+
+# Labels face-api.js can report. Anything else from the browser is dropped, so it can't carry text into the prompt.
+FACE_LABELS = {"neutral", "happy", "sad", "angry", "fearful", "disgusted", "surprised"}
+
+
+def parse_face_emotions(raw: str | None) -> list[str]:
+    try:
+        provided = json.loads(raw or "[]")
+    except ValueError:
+        return []
+    return [e for e in provided if isinstance(e, str) and e in FACE_LABELS] if isinstance(provided, list) else []
+
+
 @app.post("/detect_video_emotions")
-async def detect_video_emotions(
-    user_id,
+def detect_video_emotions(
     file: UploadFile = File(...),
     client_emotions: str | None = Form(default=None),
+    user_id: str = Depends(current_user),
 ):
-    suffix = os.path.splitext(file.filename)[1] or ".webm"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(await file.read())
-        tmp_path = tmp.name
-
-    try:
-        # Face emotions are detected in the browser and sent as a JSON list.
-        emotions, frame_count = [], 0
-        if client_emotions:
-            try:
-                provided = json.loads(client_emotions)
-                if isinstance(provided, list):
-                    emotions = [str(e) for e in provided if e and e != "No face"]
-            except Exception as e:
-                print(f"client_emotions parse error: {e}")
-
-        final_emotion = Counter(emotions).most_common(1)[0][0] if emotions else "No face detected"
-
-        try:
-            analysis = analyze_audio_ensemble(tmp_path, num_runs=3) or EMPTY_TONE
-        except Exception as e:
-            print(f"Tone analysis error: {e}")
-            analysis = EMPTY_TONE
-
-        try:
-            transcript = transcribe_local(tmp_path)
-        except Exception as e:
-            print(f"Transcript error: {e}")
-            transcript = ""
-
-        small_talk = is_small_talk(transcript)
-        if not small_talk:
-            questionnaire = fetch_questionnaire(user_id)
-
-        def generate(extra_rules: str) -> str:
-            if small_talk:
-                return small_talk_reply(
-                    transcript or "(silence)",
-                    extra_context=f"(Their face mostly looked: {final_emotion}.)\n{extra_rules}",
-                )
-            context_text = rag_context(transcript)
-            prompt = f"""You are talking with the user via video. Reference material below is background — use only what's directly relevant.
-
-Reference DSM-5 (use ONLY if user is describing related symptoms):
-{wrap_data("dsm5_reference", context_text)}
-
-Onboarding profile (background):
-{wrap_data("onboarding_profile", questionnaire)}
-
-Voice tone signals: "{analysis}"
-Face emotion signals: "{final_emotion}"
-
-User just said: "{transcript}"
-
-{STYLE_RULES}
-- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it.
-{extra_rules}"""
-            return (gemini.generate_content(prompt).text or "").strip()
-
-        answer, safety = guarded(transcript, "/detect_video_emotions", generate)
-        print(f"Final Video Response for {user_id}: {answer}")
-
-        return JSONResponse({
-            "emotions_per_frame": emotions,
-            "total_frames": frame_count,
-            "final_emotion": final_emotion,
-            "final_response": answer,
-            "audio_base64": tts_safe(answer),
-            "safety": safety,
-        })
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
-    finally:
-        try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
+    """Audio of a video session, plus face emotions detected in the browser."""
+    return spoken_turn(file, user_id, "/detect_video_emotions", "video", parse_face_emotions(client_emotions))
 
 
-@app.get("/process_speech")
-def process_speech(userid):
-    """Process all audio frames in GCS under users/{userid}/ for tone + transcript."""
-    try:
-        prefix = f"users/{userid}/"
-        try:
-            analysis, download_ms, file_count, total_bytes = speech_processor.process_gcs_frames(
-                bucket_name=GCS_BUCKET, prefix=prefix
-            )
-        except Exception as e:
-            print(f"Tone analysis error: {e}")
-            analysis, download_ms, file_count, total_bytes = EMPTY_TONE, 0, 0, 0
-
-        transcript = ""
-        try:
-            transcript = transcribe_latest_concat(GCS_BUCKET, k=3, pool=30, user_id=userid)
-        except Exception as e:
-            print(f"Voice transcript error: {e}")
-
-        small_talk = is_small_talk(transcript)
-        if not small_talk:
-            questionnaire = fetch_questionnaire(userid)
-
-        def generate(extra_rules: str) -> str:
-            if small_talk:
-                return small_talk_reply(transcript or "(silence)", extra_rules)
-            context_text = rag_context(transcript)
-            prompt = f"""You are talking with the user via voice. Reference material below is background — use only what's directly relevant.
-
-Reference DSM-5 (use ONLY if user is describing related symptoms):
-{wrap_data("dsm5_reference", context_text)}
-
-Onboarding profile (background):
-{wrap_data("onboarding_profile", questionnaire)}
-
-Voice tone signals: "{analysis}"
-
-User just said: "{transcript}"
-
-{STYLE_RULES}
-{extra_rules}"""
-            return (gemini.generate_content(prompt).text or "").strip()
-
-        answer, safety = guarded(transcript, "/process_speech", generate)
-
-        return {
-            "safety": safety,
-            "user_id": userid,
-            "analysis": analysis,
-            "download_ms": download_ms,
-            "file_count": file_count,
-            "total_bytes": total_bytes,
-            "final_response": answer,
-            "audio_base64": tts_safe(answer),
-        }
-    except Exception as e:
-        print(f"Global process_speech error: {e}")
-        return JSONResponse(
-            {"error": "No speech recognized or processing failed", "details": str(e)},
-            status_code=400,
-        )
-
-
-class MultimodalRequest(BaseModel):
-    user_id: str
-    video_emotions: list[str]
-
-
-@app.post("/process_multimodal")
-def process_multimodal(req: MultimodalRequest):
-    """Audio (GCS tone + transcript) + frontend-collected video emotions -> Gemini response + TTS."""
-    userid = req.user_id
-    video_emotions = req.video_emotions
-
-    try:
-        prefix = f"users/{userid}/"
-        try:
-            analysis, _, _, _ = speech_processor.process_gcs_frames(
-                bucket_name=GCS_BUCKET, prefix=prefix
-            )
-        except Exception as e:
-            print(f"Tone analysis error: {e}")
-            analysis = EMPTY_TONE
-
-        transcript = ""
-        try:
-            transcript = transcribe_latest_concat(GCS_BUCKET, k=3, pool=30, user_id=userid)
-        except Exception as e:
-            print(f"Voice transcript error: {e}")
-
-        if video_emotions:
-            counts = Counter(video_emotions)
-            video_context = (
-                f"Observed User Emotions during speech: {dict(counts)}. "
-                f"Most distinctive: {counts.most_common(1)[0][0]}"
-            )
-        else:
-            video_context = "No video data available."
-
-        small_talk = is_small_talk(transcript)
-        if not small_talk:
-            questionnaire = fetch_questionnaire(userid)
-
-        def generate(extra_rules: str) -> str:
-            if small_talk:
-                return small_talk_reply(transcript or "(silence)", extra_rules)
-            context_text = rag_context(transcript)
-            prompt = f"""You are talking with the user via video. Reference material below is background — use only what's directly relevant.
-
-Reference DSM-5 (use ONLY if user is describing related symptoms):
-{wrap_data("dsm5_reference", context_text)}
-
-Onboarding profile (background):
-{wrap_data("onboarding_profile", questionnaire)}
-
-Voice tone signals: "{analysis}"
-Face emotion signals: "{video_context}"
-
-User just said: "{transcript}"
-
-{STYLE_RULES}
-- You may briefly acknowledge their visible emotion if it strongly contradicts their words. Otherwise don't mention it.
-{extra_rules}"""
-            return (gemini.generate_content(prompt).text or "").strip()
-
-        answer, safety = guarded(transcript, "/process_multimodal", generate)
-
-        return {
-            "safety": safety,
-            "user_id": userid,
-            "transcript": transcript,
-            "final_response": answer,
-            "audio_base64": tts_safe(answer),
-            "video_context": video_context,
-        }
-    except Exception as e:
-        print(f"Multimodal error: {e}")
-        return JSONResponse({"error": str(e)}, status_code=500)
+@app.post("/process_speech")
+def process_speech(file: UploadFile = File(...), user_id: str = Depends(current_user)):
+    return spoken_turn(file, user_id, "/process_speech", "voice", None)
 
 
 if __name__ == "__main__":

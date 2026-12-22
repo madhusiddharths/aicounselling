@@ -2,10 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type * as FaceApi from '@vladmandic/face-api';
-
-type Props = {
-    userId: string;
-};
+import { useAuth } from '@clerk/nextjs';
+import { postToBackend } from '@/lib/api';
 
 // face-api is dynamically imported (browser-only) so it never runs during SSR.
 // Models live in /public/models and are served statically. Load once per page.
@@ -35,7 +33,8 @@ function pickAudioMime(): string {
     return 'audio/webm';
 }
 
-export default function LiveSession({ userId }: Props) {
+export default function LiveSession() {
+    const { getToken } = useAuth();
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
     const [isSessionActive, setIsSessionActive] = useState(false);
@@ -136,27 +135,16 @@ export default function LiveSession({ userId }: Props) {
             formData.append('file', new File([blob], `session.webm`, { type: blob.type }));
             formData.append('client_emotions', JSON.stringify(emotionsRef.current));
 
-            const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
-            const res = await fetch(`${FASTAPI_BASE_URL}/detect_video_emotions?user_id=${encodeURIComponent(userId)}`, {
-                method: "POST",
-                body: formData
-            });
+            const data = await postToBackend('/detect_video_emotions', formData, getToken);
+            setReply(data.final_response || "");
 
-            if (res.ok) {
-                const data = await res.json();
-                console.log("Video Response:", data);
-                setReply(data.final_response || "");
+            if (data.audio_base64) {
                 setStatus("Replying...");
-
-                if (data.audio_base64) {
-                    const audio = new Audio(`data:audio/mp3;base64,${data.audio_base64}`);
-                    audio.play();
-                    audio.onended = () => setStatus("Idle");
-                } else {
-                    setStatus("Idle");
-                }
+                const audio = new Audio(`data:audio/mp3;base64,${data.audio_base64}`);
+                audio.onended = () => setStatus("Idle");
+                audio.play().catch(() => setStatus("Idle"));
             } else {
-                setStatus("Error processing response.");
+                setStatus("Idle");
             }
         } catch (e) {
             console.error(e);

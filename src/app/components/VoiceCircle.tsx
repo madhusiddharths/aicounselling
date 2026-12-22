@@ -1,18 +1,17 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@clerk/nextjs';
+import { postToBackend } from '@/lib/api';
 
 type Props = {
-  userId: string;
-  uploadUrl?: string;
   size?: number;
 };
 
 const VoiceCircle: React.FC<Props> = ({
-  userId,
-  uploadUrl = '/api/audio',
   size = 200,
 }) => {
+  const { getToken } = useAuth();
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,29 +83,27 @@ const VoiceCircle: React.FC<Props> = ({
     };
   }, []);
 
-  const processVoice = async () => {
+  const processVoice = async (blob: Blob) => {
     try {
-      const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
-      const res = await fetch(`${FASTAPI_BASE_URL}/process_speech?userid=${encodeURIComponent(userId)}`);
+      const form = new FormData();
+      form.append('file', new File([blob], 'audio_complete.webm', { type: blob.type }));
+      const data = await postToBackend('/process_speech', form, getToken);
 
-      if (res.ok) {
-        const data = await res.json();
-
-        if (data.audio_base64 && audioRef.current) {
-          audioRef.current.src = `data:audio/mp3;base64,${data.audio_base64}`;
-          try {
-            await audioRef.current.play();
-          } catch (e) {
-            console.error("Audio play error", e);
-            setError("Audio playback blocked by browser.");
-          }
+      if (data.audio_base64 && audioRef.current) {
+        audioRef.current.src = `data:audio/mp3;base64,${data.audio_base64}`;
+        try {
+          await audioRef.current.play();
+        } catch (e) {
+          console.error('Audio play error', e);
+          setError(data.final_response);
         }
       } else {
-        setError(`Backend Error: ${res.statusText}`);
+        // No speech came back (daily limit, or speech failed): show the text, which may be crisis information.
+        setError(data.final_response);
       }
     } catch (e) {
       console.error('Processing error', e);
-      setError("Failed to reach server for processing.");
+      setError('Failed to reach server for processing.');
     }
   };
 
@@ -124,19 +121,7 @@ const VoiceCircle: React.FC<Props> = ({
       const blob = await stopRecording();
 
       if (blob && blob.size > 0) {
-        try {
-          const form = new FormData();
-          form.append('file', new File([blob], `audio_complete.webm`, { type: blob.type }));
-          form.append('userId', userId);
-          form.append('timestamp', String(Date.now()));
-          form.append('frameId', "0");
-
-          const res = await fetch(uploadUrl, { method: 'POST', body: form });
-          if (!res.ok) console.error('Upload failed', res.status);
-        } catch (e) {
-          console.error(e);
-        }
-        await processVoice();
+        await processVoice(blob);
       }
 
       setIsProcessing(false);

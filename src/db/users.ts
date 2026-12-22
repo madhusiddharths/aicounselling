@@ -1,7 +1,7 @@
 // src/db/users.ts
-import { getCollection } from '@/lib/mongo';
+import { getCollection, getDb } from '@/lib/mongo';
 
-export type AgeRange = '<18' | '18-24' | '25-35' | '40-50' | '>50';
+export type AgeRange = '18-24' | '25-35' | '40-50' | '>50';
 export type Scale0to4 = 0 | 1 | 2 | 3 | 4;
 export type ModeChoice = 'text' | 'voice' | 'video';
 
@@ -128,4 +128,12 @@ export async function saveOnboarding(params: {
   );
 }
 
-
+/** Remove everything stored about a user. Called when their Clerk account is deleted. */
+export async function deleteUserData(clerk_user_id: string): Promise<void> {
+  const db = await getDb();
+  await Promise.all([
+    db.collection('users').deleteMany({ clerk_user_id }),
+    db.collection('chat_history').deleteMany({ user_id: clerk_user_id }),
+    db.collection('audio_frames').deleteMany({ clerk_user_id }), // from before recordings stopped being stored
+  ]);
+}

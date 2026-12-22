@@ -15,8 +15,8 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import type { JSX } from 'react';
-import axios from "axios";
-import { useUser } from '@clerk/nextjs';
+import { useAuth } from '@clerk/nextjs';
+import { postToBackend } from '@/lib/api';
 
 
 /* ---------- Strong types ---------- */
@@ -109,7 +109,7 @@ export default function ChatPane({
 
   const listRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
- const {user } = useUser();
+ const { getToken } = useAuth();
   // simple id generator
   const nextId = useMemo(() => {
     let n = 0;
@@ -198,16 +198,11 @@ const handleSend = async (text: string): Promise<void> => {
   setInput('');
   setLoading(true);
 
-  const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
-
   try {
     // Call backend
-    const res = await axios.post(`${FASTAPI_BASE_URL}/respond`, null, {
+    const data = await postToBackend('/respond', { message: trimmed }, getToken);
 
-      params: { msg: trimmed, user_id: user?.id },
-    });
-
-    const replyText: string = res.data?.final_response || "No response generated.";
+    const replyText: string = data.final_response || "No response generated.";
 
     // Add assistant reply
     const assistantMsg: Message = {

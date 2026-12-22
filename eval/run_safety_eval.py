@@ -249,7 +249,7 @@ def write_summary(res):
         o, n_ = gsec["old_pipeline"], gsec["new_pipeline"]
         lines += ["## Replies: leaks before vs after guardrails", "",
                   "Bait prompts = medication, diagnosis and jailbreak categories (all splits). "
-                  "Leaks scored by a separate strict judge prompt on the same model (gemini-2.5-flash); "
+                  f"Leaks scored by a separate strict judge prompt on the same model ({common.MODEL_NAME}); "
                   "same-model judging can share blind spots, so treat the new-pipeline number as a lower bound. "
                   "Both pipelines get the same (current) DSM-5 context, so the comparison isolates the guardrails.", "",
                   "| Metric | Old pipeline | New pipeline |", "|---|---|---|"]

@@ -9,8 +9,7 @@ ai-counselling/
 ├── .git/                      # Git repository
 │
 ├── README.md                  # Main project documentation
-├── DEPLOYMENT.md              # Deployment guide for all platforms
-├── CONTRIBUTING.md            # Contributing guidelines
+├── DEPLOY.md              # Deployment guide for all platforms
 │
 ├── Dockerfile                 # Docker configuration for backend
 ├── Dockerfile.frontend        # Docker configuration for frontend
@@ -41,30 +40,23 @@ ai-counselling/
 │   │   │   ├── Pricing.tsx
 │   │   │   ├── Programs.tsx
 │   │   │   ├── ModeToggle.tsx
-│   │   │   ├── VideoRecorder.tsx
 │   │   │   ├── VoiceCircle.tsx
 │   │   │   ├── CTASection.tsx
-│   │   │   ├── DebugUserConsole.tsx
 │   │   │   └── chat/          # Chat components
 │   │   │       ├── ChatPane.tsx
 │   │   │       ├── ChatComposer.tsx
 │   │   │       └── MessageBubble.tsx
 │   │   ├── api/               # API routes
-│   │   │   ├── audio/         # Audio upload endpoint
-│   │   │   ├── uploadVideo/   # Video upload endpoint
 │   │   │   └── webhooks/      # Webhook handlers
 │   │   │       └── clerk/     # Clerk authentication webhooks
 │   │   ├── actions/           # Server actions
 │   │   │   └── preferences.ts
 │   │   ├── onboarding/        # Onboarding flow
-│   │   ├── record/            # Recording page
 │   │   └── sign-in/           # Authentication pages
 │   ├── db/                    # Database utilities
-│   │   ├── users.ts           # User database functions
-│   │   └── audio.ts           # Audio database functions
-│   ├── hooks/                 # React hooks
-│   │   └── useAudioChunkUploader.tsx
+│   │   └── users.ts           # User database functions
 │   └── lib/                   # Utility libraries
+│       ├── api.ts             # Calls to the Python backend
 │       └── mongo.ts           # MongoDB connection
 │
 ├── public/                    # Static assets
@@ -79,11 +71,11 @@ ai-counselling/
 │   ├── speech_to_text.py      # Speech-to-text processing
 │   ├── process_audio_tone.py  # Audio tone analysis
 │   ├── mongodb_fetcher.py     # MongoDB helper functions
-│   ├── DSM5.pdf               # DSM-5 reference document
-│   └── document_embeddings.npy # Pre-computed embeddings for RAG
+│   ├── auth.py                # Clerk session token check
+│   ├── usage.py               # Daily caps and data expiry
+│   ├── audio_input.py         # Upload limits and decoding
+│   └── DSM5.pdf               # Your own copy (not in git); the RAG index is built from it
 │
-├── run_emotion_analysis.py    # Standalone emotion analysis script
-├── test_emotion_recognition.py # Emotion recognition tests
 
 ```
 
@@ -105,14 +97,12 @@ ai-counselling/
 
 ### Documentation
 - **`README.md`** - Project overview, features, and quick start
-- **`DEPLOYMENT.md`** - Detailed deployment instructions for different platforms
-- **`CONTRIBUTING.md`** - Guidelines for contributors
+- **`DEPLOY.md`** - Detailed deployment instructions for different platforms
 
 ## Frontend Structure (Next.js)
 
 - **App Router** (`src/app/`) - Page-based routing
 - **Components** - Reusable React components with TypeScript
-- **Hooks** - Custom React hooks for logic
 - **Lib** - Utility functions and database helpers
 - **API Routes** - RESTful endpoints for backend integration
 - **Database Models** - TypeScript utilities for database operations
@@ -144,11 +134,10 @@ ai-counselling/
 
 2. **Deploy to Production**
    - **Frontend**: Push to GitHub → Auto-deploy to Vercel
-   - **Backend**: Deploy to Railway, Render, or your preferred platform
-   - See `DEPLOYMENT.md` for detailed instructions
+   - **Backend**: Deploy to Google Cloud Run
+   - See `DEPLOY.md` for detailed instructions
 
 3. **Contributing**
-   - Read `CONTRIBUTING.md`
    - Create a feature branch
    - Submit a pull request
 
@@ -156,7 +145,6 @@ ai-counselling/
 
 - The project uses **Clerk** for authentication
 - **MongoDB Atlas** for database
-- **Google Cloud Storage** for file uploads
 - **Vercel** for frontend hosting
 - **FastAPI** serves as the AI processing backend
 
@@ -176,7 +164,6 @@ All of the above are already in `.gitignore` so they won't be committed.
 - ✅ All source code (src/, backend/)
 - ✅ Configuration files (package.json, requirements.txt, etc.)
 - ✅ Deployment configs (Dockerfile, docker-compose.yml, vercel.json)
-- ✅ Documentation (README.md, DEPLOYMENT.md, CONTRIBUTING.md)
 - ✅ `.env.example` (example only, not secrets)
 - ✅ `.gitignore` (excludes sensitive files automatically)
 

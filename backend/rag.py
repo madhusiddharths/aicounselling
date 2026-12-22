@@ -151,14 +151,17 @@ class _BM25:
         return np.asarray(self.X[:, terms] @ self.idf[terms]).ravel()
 
 
-def _manifest(pdf_path: str) -> dict:
+def _settings() -> dict:
     return {
         "model": MODEL_NAME,
         "chunking": CHUNKING,
         "chunk_size": CHUNK_SIZE,
         "overlap": CHUNK_OVERLAP,
-        "pdf_size": os.path.getsize(pdf_path),
     }
+
+
+def _manifest(pdf_path: str) -> dict:
+    return {**_settings(), "pdf_size": os.path.getsize(pdf_path)}
 
 
 def _cache_valid(pdf_path: str) -> bool:
@@ -169,6 +172,9 @@ def _cache_valid(pdf_path: str) -> bool:
             saved = json.load(f)
     except Exception:
         return False
+    if not os.path.exists(pdf_path):
+        # Deployed images ship only the prebuilt index, so there is no PDF size to compare.
+        return {k: v for k, v in saved.items() if k != "pdf_size"} == _settings()
     return saved == _manifest(pdf_path)
 
 
@@ -224,6 +230,8 @@ def _init() -> _Index:
     model = SentenceTransformer(MODEL_NAME)
     if _cache_valid(PDF_PATH):
         chunks, embeddings = _load(model)
+    elif not os.path.exists(PDF_PATH):
+        raise RuntimeError(f"[rag] no usable index: put your copy of the DSM-5 at {PDF_PATH} and run `python -c 'import rag'` to build it")
     else:
         # Best-effort cleanup of legacy artifact from old chunking config
         if os.path.exists(LEGACY_EMBEDDINGS):
@@ -283,10 +291,7 @@ def retrieve_chunks(query: str, top_k: int = TOP_K, min_score: float = MIN_SCORE
     """Return the top chunks for query (see retrieve_scored)."""
     hits = retrieve_scored(query, top_k, min_score, gate_query=gate_query)
 
-    if hits:
-        top_score = hits[0][0]
-        print(f"[rag] q={query[:60]!r} top={top_score:.3f} hits={len(hits)}")
-    else:
-        print(f"[rag] q={query[:60]!r} no hits above {min_score}")
+    # Never log the query: it is what the user said.
+    print(f"[rag] hits={len(hits)}")
 
     return [chunk for _, chunk in hits]

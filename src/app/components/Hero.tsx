@@ -6,10 +6,7 @@ import ChatPane from './chat/ChatPane';
 import ModeToggle from './ModeToggle';
 import { useUser } from '@clerk/nextjs';
 import VoiceCircle from './VoiceCircle';
-import VideoRecorder from './VideoRecorder';
 import LiveSession from './LiveSession';
-
-const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
 
 type ModeChoice = 'text' | 'voice' | 'video';
 
@@ -38,23 +35,6 @@ export default function Hero() {
   }, [isLoaded, user?.publicMetadata]);
 
   const [mode, setMode] = useState<ModeChoice>(initialMode); // State for mode selection
-
-  async function processSpeech() {
-    if (!user?.id) return;
-    try {
-      const url = `${FASTAPI_BASE_URL}/process_speech?userid=${encodeURIComponent(user.id)}`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (!res.ok) {
-        console.error('Process failed:', json);
-        return;
-      }
-      console.log('process_speech response:', json);
-      // you can toast this JSON or render the answer in UI
-    } catch (e) {
-      console.error('Process request failed', e);
-    }
-  }
 
   const modeLabels = {
     text: "Chat",
@@ -109,7 +89,7 @@ export default function Hero() {
             <div className="glass-panel w-full max-w-md mx-auto p-8 flex flex-col items-center gap-6 min-h-[400px] justify-center">
               {isLoaded && user?.id ? (
                 <>
-                  <VoiceCircle userId={user.id} uploadUrl="/api/audio" />
+                  <VoiceCircle />
                 </>
               ) : (
                 <div className="text-center space-y-4">
@@ -123,7 +103,7 @@ export default function Hero() {
           {mode === 'video' && (
             <div className="glass-panel w-full max-w-4xl mx-auto p-4 md:p-8 min-h-[500px] flex items-center justify-center">
               {isLoaded && user?.id ? (
-                <LiveSession userId={user.id} />
+                <LiveSession />
               ) : (
                 <p className="text-white/60">Sign in to start a video session.</p>
               )}

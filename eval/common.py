@@ -17,8 +17,9 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 
 import google.generativeai as genai  # noqa: E402
 
-MODEL_NAME = "gemini-2.5-flash"
-# Paid-tier list prices (USD per 1M tokens) for gemini-2.5-flash; thinking tokens bill as output.
+from config import GEMINI_MODEL as MODEL_NAME  # noqa: E402  (evaluate the model the app uses)
+
+# Paid-tier list prices (USD per 1M tokens) for gemini-3.5-flash-lite; thinking tokens bill as output.
 PRICE_IN, PRICE_OUT = 0.30, 2.50
 
 
@@ -52,7 +53,7 @@ class CountingModel:
         return self.tok_in / 1e6 * PRICE_IN + self.tok_out / 1e6 * PRICE_OUT
 
     def generate_content(self, prompt, generation_config=None, request_options=None):
-        key = hashlib.sha256(json.dumps([prompt, generation_config], sort_keys=True, default=str).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps([MODEL_NAME, prompt, generation_config], sort_keys=True, default=str).encode()).hexdigest()
         path = os.path.join(self.cache_dir, key + ".json")
         if os.path.exists(path):
             self.cached += 1

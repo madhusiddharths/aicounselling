@@ -1,137 +1,116 @@
-# Deployment: Hugging Face Spaces (backend) + Vercel (frontend)
+# Deployment: Google Cloud Run (backend) + Vercel (frontend)
 
-The heavy ML backend (FastAPI + Wav2Vec2 voice-tone + sentence-transformers RAG)
-runs on a **Hugging Face Space** (free: 2 vCPU, 16 GB RAM, persistent, sleeps
-after 48h idle). The Next.js frontend runs on **Vercel**. Face emotion is now
-detected **in the browser** (face-api.js), so the backend no longer ships
-TensorFlow/DeepFace/OpenCV.
+The FastAPI backend (Wav2Vec2 voice tone, sentence-transformers retrieval) runs on Cloud Run and sleeps when
+idle. The Next.js frontend runs on Vercel.
 
----
+> **Merging to `main` puts the frontend live.** Vercel deploys `main` automatically. Do steps 1 and 2 first,
+> or the site will call a backend that isn't there.
 
-## 1. Backend → Hugging Face Space (Docker SDK)
+> **Use the free Gemini tier for demos with made-up conversations only.** Google's terms say not to send
+> sensitive or personal information to the unpaid tier, and reviewers may read it. Turn on billing for the
+> Gemini project before anyone uses this for real. The terms also bar medical advice and apps for under-18s.
 
-### Create the Space
-1. https://huggingface.co/new-space → **SDK: Docker** → **Blank** template.
-2. Clone it locally:
-   ```bash
-   git clone https://huggingface.co/spaces/<user>/<space-name> hf-space
-   ```
-3. **First, add a `.gitignore` to the Space repo** so secrets/cruft can never be
-   committed (the Space repo does NOT inherit this project's `.gitignore`):
-   ```bash
-   cat > hf-space/.gitignore <<'EOF'
-   # NEVER commit secrets — these go in HF Space "Secrets", not git
-   .env
-   *.env
-   **/.env
-   # build/runtime cruft
-   __pycache__/
-   *.pyc
-   *.log
-   *.webm
-   EOF
-   ```
-4. Copy the backend deploy files into it. **`--exclude` the secrets/cruft** (the
-   Dockerfile only needs `requirements.txt` + `backend/`):
-   ```bash
-   cp Dockerfile requirements.txt hf-space/
-   rsync -a --exclude='.env' --exclude='__pycache__' \
-         --exclude='*.log' --exclude='test.webm' backend/ hf-space/backend/
-   ```
-   > Keep `dsm5_*.json` / `dsm5_embeddings.npy` / `DSM5.pdf` — they're the prebuilt
-   > RAG index. **Do not delete `DSM5.pdf`**: `rag.py` `_cache_valid()` calls
-   > `os.path.getsize(DSM5.pdf)` and crashes on boot if it's missing.
-5. **Track binaries with Git LFS** (HF rejects plain binary blobs). The default HF
-   `.gitattributes` covers `*.npy` but **not** `*.pdf`:
-   ```bash
-   cd hf-space && git lfs track "*.pdf" && cd ..
-   ```
-6. Create `hf-space/README.md` with this HF frontmatter at the very top:
-   ```markdown
-   ---
-   title: AI Counselling Backend
-   emoji: 🧠
-   colorFrom: indigo
-   colorTo: purple
-   sdk: docker
-   app_port: 8000
-   pinned: false
-   ---
-   ```
-7. **Authenticate git for push + LFS** (HF needs a *Write* token in git's
-   credential helper — `hf auth login` alone only sets the Python lib token):
-   ```bash
-   hf auth login --add-to-git-credential   # paste a Write token from huggingface.co/settings/tokens
-   ```
-   > If you get `batch response: Authorization error` on push, a stale keychain
-   > cred is shadowing it — clear it and retry:
-   > `printf "protocol=https\nhost=huggingface.co\n\n" | git credential-osxkeychain erase`
-8. **Verify no secret is staged, THEN commit + push** — HF builds automatically:
-   ```bash
-   cd hf-space
-   git add .
-   git status --short            # <-- confirm NO ".env" appears in this list
-   git lfs ls-files              # <-- should list DSM5.pdf + dsm5_embeddings.npy
-   git commit -m "deploy backend" && git push origin main
-   ```
-   > If you see `.env` in `git status`, stop and fix the `.gitignore` — do not commit.
+## 1. Database
 
-> The image now builds without the ~1 GB TensorFlow wheel, OpenCV, and the
-> DeepFace detector models (~6–8 GB → ~2.5 GB), so builds and wake-from-idle are
-> much faster.
+In [MongoDB Atlas](https://cloud.mongodb.com), check that the cluster is running. Free clusters pause after 30 idle
+days. Vercel and Cloud Run have no fixed address, so **Network Access** has to allow `0.0.0.0/0`; use a long random
+password.
 
-### Set Space Secrets (Settings → Variables and secrets)
-These are the **exact** env vars the backend reads:
+## 2. Backend on Cloud Run
 
-| Secret | Required | Notes |
-|--------|----------|-------|
-| `GOOGLE_API_KEY` | ✅ | Gemini API key (`main.py`, `memory.py`) |
-| `GCS_BUCKET` | ✅ | GCS bucket name — `speech_to_text.py` **hard-exits** if missing |
-| `MONGODB_URI` | ✅ | MongoDB Atlas connection string |
-| `GCP_SA_JSON` | ✅ | **Full contents** of the Google service-account JSON (one secret). `entrypoint.sh` writes it to `/tmp/gcp-sa.json` and points GCS + TTS auth at it. |
-| `MONGO_DB` | optional | defaults to `coach` |
-| `MONGO_COLLECTION` | optional | defaults to `users` |
-| `USERS_BASE_PREFIX` | optional | defaults to `users/` |
-| `RECORD_SUBPATH` | optional | defaults to `audio/webm/` |
+You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install) and a Google Cloud project with billing on.
+Set a [budget alert](https://console.cloud.google.com/billing/budgets) first. It only emails you; the daily caps and
+`--max-instances 1` below are what limit spending.
 
-> Do **not** set `TTS_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` manually —
-> `entrypoint.sh` derives both from `GCP_SA_JSON` at startup.
+**Build the DSM-5 index.** Put your own copy of the PDF at `backend/DSM5.pdf`, then:
 
-Your Space URL will be `https://<user>-<space-name>.hf.space`. Hit `/` to confirm
-the health check returns `{"status": "ok", ...}`.
+```bash
+(cd backend && ../.venv/bin/python -c "import rag")   # writes backend/dsm5_*; about 90 seconds the first time
+```
 
----
+The image gets the index, not the PDF.
 
-## 2. Frontend → Vercel
+**Set up the project** (once):
 
-1. Import the GitHub repo into Vercel (Next.js is auto-detected; `vercel.json` is
-   already present).
-2. Set environment variables (Project → Settings → Environment Variables):
+```bash
+gcloud config set project YOUR_PROJECT_ID
+gcloud config set run/region us-central1
+gcloud config set builds/timeout 1800
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
+    secretmanager.googleapis.com texttospeech.googleapis.com
 
-   | Var | Value |
-   |-----|-------|
-   | `NEXT_PUBLIC_FASTAPI_BASE_URL` | your Space URL, e.g. `https://<user>-<space>.hf.space` |
-   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | from Clerk |
-   | `CLERK_SECRET_KEY` | from Clerk |
-   | `MONGODB_URI` | same Mongo connection string |
-   | (any GCS creds your `/api/audio` + `/api/uploadVideo` routes use) | |
+# The backend's own identity. It can read these three secrets and nothing else.
+gcloud iam service-accounts create aicounselling-backend
+SA="aicounselling-backend@$(gcloud config get-value project).iam.gserviceaccount.com"
 
-   > `NEXT_PUBLIC_FASTAPI_BASE_URL` is **inlined into the JS bundle at build
-   > time** — after changing it you must **redeploy**, not just restart.
+for NAME in GOOGLE_API_KEY MONGODB_URI SAFETY_HASH_KEY; do
+  printf "%s: " "$NAME"; read -rs VALUE; echo
+  printf '%s' "$VALUE" | gcloud secrets create "$NAME" --data-file=-
+  gcloud secrets add-iam-policy-binding "$NAME" --member="serviceAccount:$SA" \
+      --role=roles/secretmanager.secretAccessor
+done
+unset VALUE
+```
 
-3. Deploy. The browser will call the Space directly; the backend already sends
-   `Access-Control-Allow-Origin: *` (`main.py` CORS middleware), so cross-origin
-   calls from the Vercel domain work out of the box.
+For `SAFETY_HASH_KEY`, use the output of `openssl rand -hex 32`.
 
----
+**Deploy** (again for each backend change). `CLERK_ISSUER` is the Frontend API URL in the Clerk dashboard under
+**API keys**. `ALLOWED_ORIGINS` is the exact address of the site, with no trailing slash.
 
-## 3. Credentials note
+```bash
+SA="aicounselling-backend@$(gcloud config get-value project).iam.gserviceaccount.com"
+gcloud run deploy aicounselling-backend --source . \
+    --service-account "$SA" --allow-unauthenticated \
+    --cpu 2 --memory 4Gi --concurrency 4 --min-instances 0 --max-instances 1 --timeout 300 --cpu-boost \
+    --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,MONGODB_URI=MONGODB_URI:latest,SAFETY_HASH_KEY=SAFETY_HASH_KEY:latest \
+    --set-env-vars CLERK_ISSUER=https://YOUR-APP.clerk.accounts.dev,ALLOWED_ORIGINS=https://YOUR-SITE
+```
 
-`gen-lang-client-...json` (a Google **service-account key**) sits in the repo
-root as a plaintext file. Good news: it is already in `.gitignore` and was
-**never committed** (verified — not tracked, not in history), so it won't leak
-via the repo.
+`--allow-unauthenticated` lets browsers reach the service. The app checks the Clerk session token itself on every
+route except `/`.
 
-For deploy, don't upload the file — paste its contents into the `GCP_SA_JSON`
-Space secret (section 1). It can't be baked into the image anyway: the Dockerfile
-only copies `requirements.txt` + `backend/`, never the root key file.
+**Check it:**
+
+```bash
+URL=$(gcloud run services describe aicounselling-backend --format='value(status.url)')
+curl "$URL/"                                                                       # {"status":"ok"}
+curl -i -X POST "$URL/respond" -H 'Content-Type: application/json' -d '{"message":"hi"}'   # 401
+```
+
+**Cost.** The free allowance is 180,000 vCPU-seconds and 360,000 GiB-seconds a month, which is about 25 hours of
+active time at this size. Stored images beyond 0.5 GB cost about $0.10 per GB a month, and every deploy adds one, so
+delete old images from the `cloud-run-source-deploy` repository in Artifact Registry.
+
+## 3. Frontend on Vercel
+
+Project > **Settings > Environment Variables**:
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_FASTAPI_BASE_URL` | the Cloud Run URL, no trailing slash |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk dashboard > API keys |
+| `CLERK_WEBHOOK_SIGNING_SECRET` | from step 4 |
+| `MONGODB_URI` | same connection string as the backend |
+
+Remove `GCS_BUCKET` and `GCP_SA_JSON` if they are there; the frontend no longer uses them.
+`NEXT_PUBLIC_*` values are built into the site, so redeploy after changing one.
+
+Preview deployments can't call the backend, because their addresses aren't in `ALLOWED_ORIGINS`.
+
+## 4. Clerk
+
+1. **Restrictions:** set sign-ups to **Restricted** and invite people by email. Otherwise anyone can register and
+   use up the daily caps.
+2. **Webhook:** add an endpoint at `https://YOUR-SITE/api/webhooks/clerk` for `user.created`, `user.updated` and
+   `user.deleted`. Its signing secret is `CLERK_WEBHOOK_SIGNING_SECRET`. Deleting an account then deletes that user's data.
+3. **Production instance:** the site currently uses Clerk's development instance, which shows a Clerk address at
+   sign-in. A production instance needs a domain you own, such as a subdomain of your portfolio's. After switching,
+   update the Clerk keys in Vercel, and `CLERK_ISSUER` and `ALLOWED_ORIGINS` on Cloud Run.
+
+## 5. Clean up the old setup
+
+- Delete the Hugging Face Space. It runs old code with no sign-in check or crisis guardrails, and contains the DSM-5 PDF.
+- Empty the old Cloud Storage bucket. It holds voice recordings, and nothing reads them now.
+- Delete the old service-account key (`gen-lang-client-...json`) in Google Cloud. Cloud Run doesn't need it.
+- Chats saved before this change have no `created_at` date, so they won't expire. Delete them in Atlas if you don't need them.
+- The DSM-5 PDF is still in this repository's git history. Removing it means rewriting the history and force-pushing.

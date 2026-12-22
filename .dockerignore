@@ -51,3 +51,6 @@ test/
 README.md
 PROJECT_STRUCTURE.md
 docs
+
+# DSM-5 text is copyrighted: only the prebuilt index goes in the private image
+backend/DSM5.pdf

@@ -1,14 +1,11 @@
 import os
 import math
-import tempfile
-import time
 import warnings
 from collections import Counter
 
 import librosa
 import numpy as np
 import torch
-from google.cloud import storage
 from transformers import Wav2Vec2ForSequenceClassification, Wav2Vec2FeatureExtractor
 
 warnings.filterwarnings("ignore")
@@ -194,7 +191,7 @@ def analyze_audio_ensemble(audio_file: str, num_runs=5) -> dict | None:
     results = rec.process_audio(audio_file)
     return _summarize_results_to_dict(results)
 
-# ------------------------------ GCS wrappers ------------------------------
+# ------------------------------ Shared instance ------------------------------
 
 class SpeechProcessor:
     _instance = None  # optional simple cache
@@ -206,61 +203,5 @@ class SpeechProcessor:
         )
 
     def process_file(self, path: str):
-        return analyze_audio_ensemble(path, num_runs=self.recognizer.num_runs)
-
-    def process_gcs_frames(self, bucket_name: str, prefix: str, gcs_client=None):
-        """
-        List all audio objects under gs://bucket/prefix, download each to a temp file,
-        decode with librosa (FFmpeg-backed; supports .webm), resample to 16k mono,
-        concatenate, and analyze once.
-        Returns (analysis_dict, download_ms, file_count, total_bytes)
-        """
-        client = gcs_client or storage.Client()
-        bucket = client.bucket(bucket_name)
-        allowed_exts = {".wav", ".mp3", ".flac", ".m4a", ".webm"}
-
-        blobs = client.list_blobs(bucket, prefix=prefix)
-        keys, total_bytes = [], 0
-        t0 = time.time()
-        
-        found_blobs = []
-        for blob in blobs:
-            key = blob.name
-            if key.endswith("/"):
-                continue
-            if not any(key.lower().endswith(ext) for ext in allowed_exts):
-                continue
-            found_blobs.append(blob)
-            total_bytes += blob.size
-
-        if not found_blobs:
-            # empty prefix; return an empty analysis:
-            return {"phases": [], "distribution": {}, "total_duration": 0.0, "avg_confidence": 0.0}, 0, 0, 0
-
-        # Sort by updated time or name? Original S3 keys.sort() sorted by name.
-        found_blobs.sort(key=lambda x: x.name)
-
-        # Download & decode each; use librosa.load for .webm (requires ffmpeg)
-        waveforms = []
-        for blob in found_blobs:
-            suffix = (os.path.splitext(blob.name)[1] or ".wav").lower()
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmpf:
-                blob.download_to_filename(tmpf.name)
-                tmp_path = tmpf.name
-            try:
-                y, sr = librosa.load(tmp_path, sr=16000, mono=True)
-                waveforms.append(y.astype(np.float32, copy=False))
-            finally:
-                try:
-                    os.remove(tmp_path)
-                except OSError:
-                    pass
-
-        combined = np.concatenate(waveforms) if len(waveforms) > 1 else waveforms[0]
-        download_ms = int((time.time() - t0) * 1000)
-
-        analysis = analyze_audio_array(combined, rate=16000, num_runs=self.recognizer.num_runs)
-        if analysis is None:
-            analysis = {"phases": [], "distribution": {}, "total_duration": 0.0, "avg_confidence": 0.0}
-
-        return analysis, download_ms, len(found_blobs), total_bytes
+        # Reuse the loaded model; analyze_audio_ensemble would load it again on every request.
+        return _summarize_results_to_dict(self.recognizer.process_audio(path))
