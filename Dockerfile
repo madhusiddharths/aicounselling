@@ -28,20 +28,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY --from=models /app/models ./backend/models
 # Backend code plus the prebuilt DSM-5 index (backend/dsm5_*). The PDF itself is not copied.
 COPY backend/ ./backend/
+RUN python -m compileall -q backend && chmod -R a+rX backend
+# After the chmod, which would otherwise store a second copy of these large files in the image.
+COPY --from=models /app/models ./backend/models
 
-# The build stops here if the DSM-5 index is missing or out of date, or a model doesn't load.
-RUN cd backend && python -m compileall -q . \
-    && python -c "import rag; from process_audio_tone import SpeechProcessor; SpeechProcessor(); print(len(rag.retrieve_chunks('panic attacks')))" \
-    && chmod -R a+rX /app
-
-# Drop privileges
+# The build stops here if the DSM-5 index is missing or out of date, or a model doesn't load for the app's user.
 RUN useradd --create-home --uid 10001 app
 USER app
+WORKDIR /app/backend
+RUN python -c "import rag; from process_audio_tone import SpeechProcessor; SpeechProcessor(); print(len(rag.retrieve_chunks('panic attacks')))"
 
 EXPOSE 8000
-
-WORKDIR /app/backend
 CMD ["sh", "entrypoint.sh"]
