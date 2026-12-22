@@ -1,21 +1,55 @@
-import os
 import math
 import warnings
-from collections import Counter
 
 import librosa
 import numpy as np
 import torch
-from transformers import Wav2Vec2ForSequenceClassification, Wav2Vec2FeatureExtractor
+from torch import nn
+from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2Model, Wav2Vec2PreTrainedModel
 
 warnings.filterwarnings("ignore")
 
-class EnsembleEmotionRecognizer:
-    def __init__(self, model_name="r-f/wav2vec-english-speech-emotion-recognition", num_runs=5):
+MODEL_NAME = "r-f/wav2vec-english-speech-emotion-recognition"
+
+
+class EmotionHead(nn.Module):
+    """The layers the model's author trained on top of Wav2Vec2. The names match the checkpoint."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.dense = nn.Linear(config.hidden_size, config.hidden_size)
+        self.out_proj = nn.Linear(config.hidden_size, config.num_labels)
+
+    def forward(self, features):
+        return self.out_proj(torch.tanh(self.dense(features)))
+
+
+class SpeechEmotionModel(Wav2Vec2PreTrainedModel):
+    """Transformers' own classifier names its layers differently, so it skips the trained ones and uses random weights."""
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.wav2vec2 = Wav2Vec2Model(config)
+        self.classifier = EmotionHead(config)
+        self.post_init()
+
+    def forward(self, input_values):
+        hidden = self.wav2vec2(input_values).last_hidden_state
+        return self.classifier(hidden.mean(dim=1))
+
+
+def load_emotion_model(model_name: str = MODEL_NAME) -> SpeechEmotionModel:
+    model, info = SpeechEmotionModel.from_pretrained(model_name, output_loading_info=True)
+    problems = {k: v for k, v in info.items() if v}
+    if problems:
+        raise RuntimeError(f"The tone model did not load completely: {problems}")
+    return model.eval()
+
+
+class EmotionRecognizer:
+    def __init__(self, model_name: str = MODEL_NAME):
         self.feature_extractor = Wav2Vec2FeatureExtractor.from_pretrained(model_name)
-        self.model = Wav2Vec2ForSequenceClassification.from_pretrained(model_name)
-        self.model.eval()
-        self.num_runs = num_runs
+        self.model = load_emotion_model(model_name)
 
     def is_valid_speech(self, audio_chunk: np.ndarray, sr: int) -> bool:
         """Basic sanity checks to skip silence/noise chunks."""
@@ -50,36 +84,18 @@ class EnsembleEmotionRecognizer:
         try:
             inputs = self.feature_extractor(audio_chunk, sampling_rate=sr, return_tensors="pt", padding=True)
             with torch.no_grad():
-                logits = self.model(**inputs).logits
+                logits = self.model(inputs.input_values)
             probs = torch.softmax(logits.squeeze(0), dim=-1)
             top_prob, predicted_id = torch.max(probs, dim=-1)
             emotion = self.model.config.id2label[predicted_id.item()]
             return emotion, float(top_prob.item())
-        except Exception:
+        except Exception as e:
+            print(f"Tone prediction error: {e}")
             return None, 0.0
-
-    def predict_chunk_ensemble(self, audio_chunk: np.ndarray, sr: int):
-        """Run multiple predictions and return majority-vote emotion + ensemble confidence."""
-        predictions, confidences = [], []
-        for _ in range(self.num_runs):
-            emotion, conf = self.predict_single_chunk(audio_chunk, sr)
-            if emotion is not None:
-                predictions.append(emotion)
-                confidences.append(conf)
-        if not predictions:
-            return None, 0.0
-
-        counts = Counter(predictions)
-        final_emotion, vote_count = counts.most_common(1)[0]
-        vote_ratio = vote_count / len(predictions)
-        emo_conf = [c for e, c in zip(predictions, confidences) if e == final_emotion]
-        ensemble_confidence = float(vote_ratio * (np.mean(emo_conf) if emo_conf else 0.0))
-        return final_emotion, ensemble_confidence
 
     def process_audio(self, audio_file: str):
         """Process a single audio file path (any format librosa can decode)."""
         sr_target = 16000
-        print(f"Running ensemble emotion recognition ({self.num_runs} runs per chunk)...")
         y, sr = librosa.load(audio_file, sr=sr_target, mono=True)
         y = librosa.util.normalize(y)
         y, _ = librosa.effects.trim(y, top_db=20)
@@ -107,7 +123,7 @@ class EnsembleEmotionRecognizer:
             chunk = y[start:end]
             if len(chunk) < chunk_size:
                 chunk = np.pad(chunk, (0, chunk_size - len(chunk)), mode='constant')
-            emotion, conf = self.predict_chunk_ensemble(chunk, sr_target)
+            emotion, conf = self.predict_single_chunk(chunk, sr_target)
             if emotion is None:
                 continue
             results.append({
@@ -117,7 +133,6 @@ class EnsembleEmotionRecognizer:
                 "end": min(end / sr_target, total_duration),
             })
 
-        print("Ensemble processing complete!")
         return results
 
 def _summarize_results_to_dict(results: list[dict]) -> dict | None:
@@ -155,53 +170,11 @@ def _summarize_results_to_dict(results: list[dict]) -> dict | None:
         "avg_confidence": float(np.mean(all_conf)) if all_conf else 0.0,
     }
 
-def analyze_audio_array(waveform: np.ndarray, rate: int, num_runs=5) -> dict | None:
-    rec = EnsembleEmotionRecognizer(num_runs=num_runs)
-    y = librosa.util.normalize(waveform.astype(np.float32, copy=False))
-    y, _ = librosa.effects.trim(y, top_db=20)
-
-    sr_target = rate
-    chunk_dur, overlap_dur = 1.0, 0.5
-    chunk_size, overlap_size = int(chunk_dur * sr_target), int(overlap_dur * sr_target)
-    step = chunk_size - overlap_size
-
-    if len(y) < chunk_size // 3:
-        return None
-
-    results = []
-    num_chunks = max(0, math.ceil((len(y) - chunk_size) / step) + 1)
-    for i in range(num_chunks):
-        start = i * step
-        end = min(start + chunk_size, len(y))
-        if end - start < chunk_size // 3:
-            break
-        chunk = y[start:end]
-        if len(chunk) < chunk_size:
-            chunk = np.pad(chunk, (0, chunk_size - len(chunk)), mode='constant')
-
-        emotion, conf = rec.predict_chunk_ensemble(chunk, sr_target)
-        if emotion is None:
-            continue
-        results.append({"emotion": emotion, "confidence": float(conf), "start": start / sr_target, "end": end / sr_target})
-
-    return _summarize_results_to_dict(results)
-
-def analyze_audio_ensemble(audio_file: str, num_runs=5) -> dict | None:
-    rec = EnsembleEmotionRecognizer(num_runs=num_runs)
-    results = rec.process_audio(audio_file)
-    return _summarize_results_to_dict(results)
-
-# ------------------------------ Shared instance ------------------------------
-
 class SpeechProcessor:
-    _instance = None  # optional simple cache
+    """Loads the model once and reuses it for every request."""
 
-    def __init__(self, **options):
-        self.options = options
-        self.recognizer = EnsembleEmotionRecognizer(
-            num_runs=options.get("num_runs", 3)
-        )
+    def __init__(self):
+        self.recognizer = EmotionRecognizer()
 
     def process_file(self, path: str):
-        # Reuse the loaded model; analyze_audio_ensemble would load it again on every request.
         return _summarize_results_to_dict(self.recognizer.process_audio(path))
