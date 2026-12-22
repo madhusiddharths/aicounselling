@@ -111,6 +111,8 @@ The judge is the same model as the generator, so treat 0% as a lower bound. The 
 
 Root cause, measured by `eval/diagnose_rag.py`: the old 400-word chunks were ~590 tokens but the embedder reads only 384, so 21% of target passages were never embedded; fixed word windows mixed sections; and users' wording doesn't match clinical text (hit@5 0.44 with user wording vs 0.79 with a clinical query). The fixes, in order: chunks split at DSM-5 section headings, sized to fit the window and prefixed with disorder and section; BM25 keyword ranking fused with the embedding ranking; and `backend/query_rewrite.py`, which adds a Gemini-written clinical version of the message to the search query (never shown to the user; the off-topic check still uses the user's own words). **Faithfulness** with the production setup: 97.2% of answer claims supported by the retrieved chunks (47/52 answers fully supported; old setup 97.0%). The judge is gemini-2.5-flash, the same model as the generator. The held-out set was written after the chunking change was chosen and has been used twice (with and without the rewrite).
 
+**Voice tone** (198 CREMA-D clips by 91 actors, not in the model's training data): 38.9% correct over six emotions (95% CI 32–46%), against 16.7% for always guessing one. It mostly hears "neutral" and misses real emotion, so the prompt treats it as an unreliable hint.
+
 **Rerun:**
 
 ```bash

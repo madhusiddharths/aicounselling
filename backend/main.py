@@ -320,12 +320,13 @@ Reference DSM-5 (use ONLY if user is describing related symptoms):
 Onboarding profile (background):
 {wrap_data("onboarding_profile", questionnaire)}
 
-Voice tone signals: "{analysis}"
+Automatic guess at the emotion in their voice, wrong more often than right: "{analysis}"
 {face_line}
 
 User just said: "{transcript}"
 
 {STYLE_RULES}
+- Go by their words. Never mention the voice guess, and never take it as a sign that they are fine.
 {face_rule}
 {extra_rules}"""
         return (gemini.generate_content(prompt).text or "").strip()
