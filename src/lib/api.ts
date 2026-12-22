@@ -14,6 +14,11 @@ export type BackendReply = {
 export const GuestContext = createContext(false);
 export const useIsGuest = () => useContext(GuestContext);
 
+/** Starts the backend if it is asleep, so it is ready sooner when the first message is sent. */
+export function wakeBackend() {
+  fetch(`${BASE_URL}/`, { mode: 'no-cors' }).catch(() => {});
+}
+
 /** Returns a function that POSTs to the Python backend as the signed-in user, or as a guest. */
 export function usePostToBackend() {
   const { getToken } = useAuth();

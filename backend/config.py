@@ -9,7 +9,7 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 # Clerk Frontend API URL, e.g. https://your-app.clerk.accounts.dev (Clerk dashboard > API keys).
 CLERK_ISSUER = os.getenv("CLERK_ISSUER", "").rstrip("/")
-# Comma-separated site origins allowed to call the API, e.g. https://my-app.vercel.app
+# Comma-separated site origins allowed to call the API, e.g. https://my-app.example.com
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 
 # Caps on turns per UTC day. The total cap is what bounds the daily model and speech cost.

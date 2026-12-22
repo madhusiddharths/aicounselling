@@ -9,12 +9,14 @@ ai-counselling/
 ├── .git/                      # Git repository
 │
 ├── README.md                  # Main project documentation
-├── DEPLOY.md              # Deployment guide for all platforms
+├── DEPLOY.md              # Deployment guide (Google Cloud Run)
 │
 ├── Dockerfile                 # Docker configuration for backend
 ├── Dockerfile.frontend        # Docker configuration for frontend
 ├── docker-compose.yml         # Docker Compose for local development
-├── vercel.json                # Vercel deployment configuration
+├── cloudbuild.frontend.yaml   # Builds the frontend image
+├── scripts/deploy.py          # Deploys both parts to Cloud Run
+├── vercel.json                # Turns off Vercel deployments
 │
 ├── package.json               # Node.js dependencies
 ├── package-lock.json          # Locked npm versions
@@ -93,11 +95,13 @@ ai-counselling/
 - **`Dockerfile`** - Container definition for Python backend (FastAPI)
 - **`Dockerfile.frontend`** - Container definition for Node.js frontend (Next.js)
 - **`docker-compose.yml`** - Multi-container orchestration for local development
-- **`vercel.json`** - Vercel deployment configuration (frontend hosting)
+- **`scripts/deploy.py`** - Deploys the frontend and backend to Cloud Run
+- **`cloudbuild.frontend.yaml`** - Builds the frontend image
+- **`vercel.json`** - Turns off Vercel deployments
 
 ### Documentation
 - **`README.md`** - Project overview, features, and quick start
-- **`DEPLOY.md`** - Detailed deployment instructions for different platforms
+- **`DEPLOY.md`** - Deployment instructions
 
 ## Frontend Structure (Next.js)
 
@@ -133,8 +137,7 @@ ai-counselling/
    ```
 
 2. **Deploy to Production**
-   - **Frontend**: Push to GitHub → Auto-deploy to Vercel
-   - **Backend**: Deploy to Google Cloud Run
+   - Run `scripts/deploy.py`, which puts both parts on Google Cloud Run
    - See `DEPLOY.md` for detailed instructions
 
 3. **Contributing**
@@ -145,7 +148,7 @@ ai-counselling/
 
 - The project uses **Clerk** for authentication
 - **MongoDB Atlas** for database
-- **Vercel** for frontend hosting
+- **Google Cloud Run** for hosting
 - **FastAPI** serves as the AI processing backend
 
 ## What to Delete Before Upload

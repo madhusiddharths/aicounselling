@@ -1,11 +1,11 @@
 // src/app/components/Hero.tsx
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import ChatPane from './chat/ChatPane';
 import SafetyNote from './SafetyNote';
 import { useUser } from '@clerk/nextjs';
-import { useIsGuest } from '@/lib/api';
+import { useIsGuest, wakeBackend } from '@/lib/api';
 import VoiceCircle from './VoiceCircle';
 import LiveSession from './LiveSession';
 
@@ -38,6 +38,8 @@ export default function Hero() {
   }, [isLoaded, user?.publicMetadata]);
 
   const [mode, setMode] = useState<ModeChoice>(initialMode); // State for mode selection
+
+  useEffect(wakeBackend, []);
 
   const modeLabels = {
     text: "Chat",
