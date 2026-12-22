@@ -227,7 +227,7 @@ export default function LiveSession({ userId }: Props) {
 
                 {!isSessionActive && (
                     <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-muted">
-                        Your camera preview appears here. Video stays in your browser; only audio is sent.
+                        Your camera preview appears here. Video stays in your browser; only the audio and the expression labels are sent.
                     </p>
                 )}
 
