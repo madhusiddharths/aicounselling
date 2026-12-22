@@ -82,7 +82,7 @@ Cloud Run time. Both services running nonstop would cost about $7 a day, so set 
 ## 5. Clean up the old setup
 
 - Delete the Vercel project once the new site works. `vercel.json` already turns off its automatic deployments.
-- Delete the Hugging Face Space. It runs old code with no sign-in check or crisis guardrails, and contains the DSM-5 PDF.
+- The Hugging Face Space is kept, but nothing here uses it. It has the old code, with no sign-in check or crisis guardrails.
 - Empty the old Cloud Storage bucket. It holds voice recordings, and nothing reads them now.
 - Delete the old service-account key (`gen-lang-client-...json`) in Google Cloud. Cloud Run doesn't need it.
 - Chats saved before this change have no `created_at` date, so they won't expire. Delete them in Atlas if you don't need them.
