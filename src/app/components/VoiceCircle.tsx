@@ -9,7 +9,7 @@ type Props = {
 };
 
 const VoiceCircle: React.FC<Props> = ({
-  size = 200,
+  size = 128,
 }) => {
   const { getToken } = useAuth();
   const [isListening, setIsListening] = useState(false);
@@ -135,46 +135,36 @@ const VoiceCircle: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center gap-6 w-full">
-      <div className={`
-        relative flex items-center justify-center w-32 h-32 rounded-full transition-all duration-500
-        ${isListening ? 'bg-red-500/20 shadow-[0_0_50px_rgba(239,68,68,0.4)] scale-110' : 'bg-white/5 shadow-glow'}
-        border border-white/10 backdrop-blur-md
-      `}>
-        <div className={`absolute inset-0 rounded-full border border-white/20 ${isListening ? 'animate-ping opacity-20' : 'opacity-0'}`} />
+    <div className="flex w-full flex-col items-center justify-center gap-6">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={isProcessing}
+        aria-label={isListening ? 'Stop and send' : 'Start speaking'}
+        style={{ width: size, height: size }}
+        className={`flex items-center justify-center rounded-full border-2 transition-colors disabled:cursor-wait disabled:border-line-2 disabled:bg-panel-2 disabled:text-faint ${
+          isListening
+            ? 'border-signal bg-raised text-signal'
+            : 'border-signal bg-signal text-canvas hover:border-signal-hi hover:bg-signal-hi'
+        }`}
+      >
+        {isListening ? (
+          <svg className="h-9 w-9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" rx="1" />
+          </svg>
+        ) : (
+          <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+          </svg>
+        )}
+      </button>
 
-        <button
-          onClick={onClick}
-          className={`
-            z-10 w-24 h-24 rounded-full flex items-center justify-center transition-all duration-300
-            ${isListening
-              ? 'bg-gradient-to-br from-red-500 to-pink-600 text-white shadow-lg scale-90'
-              : 'bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-lg hover:scale-105'}
-          `}
-        >
-          {isListening ? (
-            <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
-            </svg>
-          ) : (
-            <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-            </svg>
-          )}
-        </button>
-      </div>
-
-      <div className="h-6">
-        <p className={`text-sm font-medium transition-colors ${isProcessing ? 'text-emerald-400 animate-pulse' :
-          isListening ? 'text-red-300 animate-pulse' : 'text-white/60'
-          }`}>
-          {isProcessing ? "Processing Speech..." : isListening ? "Listening..." : "Tap to Speak"}
-        </p>
-      </div>
+      <p role="status" className={`font-mono text-[13px] ${isListening ? 'text-ink-hi' : 'text-muted'}`}>
+        {isProcessing ? 'Processing speech…' : isListening ? 'Listening. Tap to stop.' : 'Tap to speak'}
+      </p>
 
       {error && (
-        <p className="text-xs text-red-400 bg-red-900/20 px-3 py-1 rounded-full border border-red-500/20">
+        <p role="alert" className="notice">
           {error}
         </p>
       )}

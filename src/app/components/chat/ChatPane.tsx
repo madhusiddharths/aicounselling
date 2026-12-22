@@ -58,13 +58,13 @@ const mdComponents: Components = {
   a: (p: React.ComponentPropsWithoutRef<'a'>) => (
     <a
       {...p}
-      className="underline hover:text-emerald-600"
+      className="underline underline-offset-4 hover:text-ink-hi"
       target="_blank"
       rel="noopener noreferrer"
     />
   ),
   p: (p: React.ComponentPropsWithoutRef<'p'>) => (
-    <p {...p} className="m-0 mb-1 leading-relaxed" />
+    <p {...p} className="m-0 mb-1 leading-relaxed last:mb-0" />
   ),
   ul: (p: React.ComponentPropsWithoutRef<'ul'>) => (
     <ul {...p} className="mb-1 list-disc pl-5" />
@@ -82,7 +82,7 @@ const mdComponents: Components = {
     inline ? (
       <code
         {...props}
-        className="rounded bg-zinc-100 px-1 py-0.5 text-xs text-zinc-800"
+        className="rounded-ui bg-panel-2 px-1 py-0.5 font-mono text-[13px]"
       >
         {children}
       </code>
@@ -92,7 +92,7 @@ const mdComponents: Components = {
   pre: (p: React.ComponentPropsWithoutRef<'pre'>) => (
     <pre
       {...p}
-      className="mb-2 max-w-full overflow-x-auto rounded bg-zinc-100 p-3 text-sm text-zinc-800"
+      className="mb-2 max-w-full overflow-x-auto rounded-ui border border-line bg-panel-2 p-3 font-mono text-[13px]"
     />
   ),
 };
@@ -108,18 +108,18 @@ export default function ChatPane({
   const [loading, setLoading] = useState<boolean>(false);
 
   const listRef = useRef<HTMLDivElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
- const { getToken } = useAuth();
+  const { getToken } = useAuth();
   // simple id generator
   const nextId = useMemo(() => {
     let n = 0;
     return () => `m_${Date.now()}_${n++}`;
   }, []);
 
-  // autoscroll to bottom when messages change
+  // Keep the newest message in view. Scrolls the list only, never the page.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages, loading]);
 
   // const handleSend = async (): Promise<void> => {
   //   const text = input.trim();
@@ -223,7 +223,6 @@ const handleSend = async (text: string): Promise<void> => {
     setMessages((prev) => [...prev, errMsg]);
   } finally {
     setLoading(false);
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
   }
 };
 
@@ -239,83 +238,61 @@ const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
 
  
   return (
-    <div className="flex h-[450px] w-full max-w-[700x] flex-col rounded-xl border border-zinc-200 bg-white/70 p-3 shadow-sm backdrop-blur">
+    <div className="flex h-full flex-col">
       {/* Messages */}
       <div
         ref={listRef}
-        className="flex-1 space-y-2 overflow-y-auto pr-1"
+        className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6"
+        role="log"
         aria-label="Chat messages"
       >
+        {messages.length === 0 && !loading && (
+          <p className="flex h-full items-center justify-center text-center text-muted">
+            Start wherever you like. A few words is enough.
+          </p>
+        )}
+
         {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} />
+          <MessageRow key={m.id} message={m} />
         ))}
 
-        {loading && (
-          <div className="flex items-center gap-2 text-sm text-zinc-500">
-            <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-            Generating…
-          </div>
-        )}
-        <div ref={endRef} />
+        {loading && <p className="label py-4">Serenity is writing…</p>}
       </div>
 
       {/* Composer */}
-      <div className="mt-2 rounded-lg border border-zinc-200 bg-white p-2">
+      <div className="flex shrink-0 items-end gap-2 border-t border-line-2 bg-panel p-3">
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="type your message..."
-          className="w-full resize-none border-0 p-0 outline-none focus:ring-0 text-zinc-900 bg-transparent placeholder:text-zinc-400"
+          placeholder="Type your message"
+          aria-label="Type your message"
+          className="field resize-none"
           rows={2}
         />
-        <div className="mt-2 flex items-center justify-end">
-          <button
-            onClick={() => void handleSend(input)}
-            disabled={!input.trim() || loading}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label="Send"
-          >
-            <svg
-              className="size-4"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m5 12 7-7 7 7" />
-              <path d="M12 19V5" />
-            </svg>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => void handleSend(input)}
+          disabled={!input.trim() || loading}
+          className="btn btn-primary"
+        >
+          Send
+        </button>
       </div>
     </div>
   );
 }
 
-/* ---------- Message bubble (inline, type-safe) ---------- */
+/* ---------- Message row (inline, type-safe) ---------- */
 
-function MessageBubble({ message }: { message: Message }): JSX.Element {
+function MessageRow({ message }: { message: Message }): JSX.Element {
   const isUser = message.sender === 'user';
   return (
-    <div className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
-      {!isUser && (
-        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100">
-          <div className="h-8 w-8 rounded-full bg-emerald-500" />
-        </span>
-      )}
-
-      <div
-        className={`max-w-[75%] rounded-lg px-2 py-1 text-[15px] leading-relaxed ${
-          isUser
-            ? 'rounded-ee-none bg-emerald-600 text-white'
-            : 'rounded-es-none bg-zinc-100 text-zinc-900'
-        }`}
-      >
+    <div className="grid gap-1 border-b border-line py-4 last:border-b-0 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+      <span className={`font-mono text-xs leading-6 ${isUser ? 'text-muted' : 'text-signal-ink'}`}>
+        {isUser ? 'You' : 'Serenity'}
+      </span>
+      <div className={`min-w-0 break-words ${isUser ? 'text-muted' : 'text-ink'}`}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[rehypeKatex]}
@@ -324,10 +301,6 @@ function MessageBubble({ message }: { message: Message }): JSX.Element {
           {linkifyText(message.text)}
         </ReactMarkdown>
       </div>
-
-      {isUser && (
-        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200" />
-      )}
     </div>
   );
 }

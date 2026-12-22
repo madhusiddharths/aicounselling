@@ -1,53 +1,119 @@
 @import "tailwindcss";
 
+/* Same visual system as the portfolio's console skin: flat graphite surfaces,
+   hairline rules, 3px corners, IBM Plex Sans for prose and JetBrains Mono for
+   labels.
+   Colour roles: `signal` is for the primary action and live state only, and
+   `warn` is for safety notices and errors, so red never doubles as "danger". */
 @theme {
-  /* Midnight Calm Palette */
-  --color-midnight: #0f172a; /* Deep Slate */
-  --color-surface:  #1e293b; /* Lighter Slate */
-  --color-accent:   #38bdf8; /* Sky Blue */
-  --color-glow:     #818cf8; /* Indigo Glow */
-  --color-text-main: #f8fafc; /* Off-white */
-  --color-text-dim:  #94a3b8; /* Dimmed Text */
-  
-  /* Custom Shadows */
-  --shadow-glow: 0 0 20px rgba(56, 189, 248, 0.15);
-  --shadow-float: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  --color-canvas: #0a0a0a;
+  --color-raised: #0e0e0e;
+  --color-panel: #111111;
+  --color-panel-2: #171717;
+  --color-line: rgba(255, 255, 255, 0.075);
+  --color-line-2: rgba(255, 255, 255, 0.13);
+  --color-ink: #ececec;
+  --color-ink-hi: #ffffff;
+  --color-muted: #a0a0a0;
+  --color-faint: #808080;
+  --color-signal: #ff4133;
+  --color-signal-hi: #ff5a4d;
+  --color-signal-ink: #ff6a5e;
+  --color-ok: #5fd38d;
+  --color-warn: #f2b84b;
+  --radius-ui: 3px;
 }
 
-body {
-  background: linear-gradient(to bottom right, var(--color-midnight), #1e1b4b);
-  color: var(--color-text-main);
-  min-height: 100vh;
-  font-family: sans-serif; /* fallback */
-  -webkit-font-smoothing: antialiased;
+@theme inline {
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Glassmorphism Utilities */
-.glass-panel {
-  @apply bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl shadow-[var(--shadow-float)];
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+  }
 }
 
-.glass-pill {
-  @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-full shadow-lg;
-}
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-5xl px-4 sm:px-8;
+  }
 
-.btn-primary {
-  @apply bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-medium px-6 py-3 rounded-full 
-         shadow-lg hover:shadow-cyan-500/25 hover:scale-105 active:scale-95 transition-all duration-300;
-}
+  /* Console pane: a titled, hairline-bordered surface. */
+  .pane {
+    @apply rounded-ui border border-line-2 bg-raised;
+  }
 
-.btn-secondary {
-  @apply bg-white/10 text-white font-medium px-6 py-3 rounded-full border border-white/5
-         hover:bg-white/20 active:scale-95 transition-all duration-200;
-}
+  .pane-bar {
+    @apply flex items-center border-b border-line-2 bg-panel;
+  }
 
-/* Animated Background Mesh (Optional/Subtle) */
-.bg-mesh {
-  position: fixed;
-  top: 0; left: 0; width: 100vw; height: 100vh;
-  z-index: -1;
-  background: 
-    radial-gradient(circle at 15% 50%, rgba(56, 189, 248, 0.08), transparent 25%),
-    radial-gradient(circle at 85% 30%, rgba(129, 140, 248, 0.08), transparent 25%);
-  pointer-events: none;
+  /* Ruled heading with a short signal tick on the rule. */
+  .rule-head {
+    @apply relative border-t border-line-2 pt-5;
+  }
+
+  .rule-head::before {
+    content: "";
+    @apply absolute -top-px left-0 h-px w-10 bg-signal;
+  }
+
+  .label {
+    @apply font-mono text-xs text-muted;
+  }
+
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-ui px-4 font-mono text-[13px] font-medium
+      transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-primary {
+    @apply bg-signal font-semibold text-canvas enabled:hover:bg-signal-hi;
+  }
+
+  .btn-line {
+    @apply border border-line-2 text-ink enabled:hover:border-ink enabled:hover:bg-panel-2;
+  }
+
+  .field {
+    @apply w-full rounded-ui border border-line-2 bg-canvas px-3 py-2.5 text-base text-ink
+      placeholder:text-faint focus:border-ink focus:outline-none;
+  }
+
+  /* Selectable answer. State comes from aria-pressed, so it is also announced. */
+  .choice {
+    @apply min-h-11 rounded-ui border border-line-2 px-3 py-2 text-sm text-muted transition-colors
+      hover:border-muted hover:text-ink;
+  }
+
+  .choice[aria-pressed="true"] {
+    @apply border-ink bg-ink font-medium text-canvas;
+  }
+
+  .notice {
+    @apply rounded-ui border border-warn/50 bg-warn/5 px-4 py-3 text-sm text-ink;
+  }
 }

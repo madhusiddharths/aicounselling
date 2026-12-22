@@ -109,12 +109,10 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <OnboardingWizard
-        defaultName={clerkUser.fullName ?? ''}
-        action={submit}
-      />
-    </div>
+    <OnboardingWizard
+      defaultName={clerkUser.fullName ?? ''}
+      action={submit}
+    />
   );
 }
 
