@@ -4,6 +4,7 @@
 !Dockerfile
 !.dockerignore
 !requirements.txt
+!requirements-build.txt
 !backend/
 !backend/*.py
 !backend/entrypoint.sh
@@ -11,3 +12,4 @@
 !backend/dsm5_embeddings.npy
 !backend/dsm5_manifest.json
 backend/__pycache__/
+backend/models/

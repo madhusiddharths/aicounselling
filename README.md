@@ -18,7 +18,8 @@ AI-Counselling is a virtual mental-health companion designed to support users th
 ```bash
 # Navigate to the root directory
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-build.txt
+(cd backend && python export_models.py)   # once: converts the two local models
 
 # Start the FastAPI server
 python backend/main.py
@@ -37,7 +38,7 @@ npm run dev
 
 - **Frontend**: Next.js 15, React 19, Tailwind CSS, Clerk (Auth)
 - **Backend**: FastAPI, Python 3.12, Uvicorn
-- **AI/ML**: Google Gemini (LLM), face-api.js (in-browser facial emotion — camera frames never leave the device), Wav2vec2 (Tone Analysis), Sentence Transformers (RAG)
+- **AI/ML**: Google Gemini (LLM), face-api.js (in-browser facial emotion — camera frames never leave the device), Wav2vec2 (Tone Analysis), all-mpnet-base-v2 embeddings (RAG), both run with ONNX Runtime
 - **Database**: MongoDB Atlas
 - **Libraries**: Librosa, Pydub, PyPDF2, Faiss-cpu, OpenCV
 
@@ -63,7 +64,7 @@ Instead of managing JSON key files, this project uses **Application Default Cred
 - `backend/`: FastAPI backend with AI logic and data processing.
 - `backend/DSM5.pdf`: Your own copy of the DSM-5. It is copyrighted, so it is not in this repository; the first start builds the search index (`backend/dsm5_*`) from it.
 - `.venv/`: Python virtual environment.
-- `requirements.txt`: Python dependencies.
+- `requirements.txt`: Python dependencies of the running backend. `requirements-build.txt` adds PyTorch, which only the model conversion needs.
 
 ## 🛡 Safety & evaluation
 
@@ -111,7 +112,7 @@ The judge is the same model as the generator, so treat 0% as a lower bound. The 
 
 Root cause, measured by `eval/diagnose_rag.py`: the old 400-word chunks were ~590 tokens but the embedder reads only 384, so 21% of target passages were never embedded; fixed word windows mixed sections; and users' wording doesn't match clinical text (hit@5 0.44 with user wording vs 0.79 with a clinical query). The fixes, in order: chunks split at DSM-5 section headings, sized to fit the window and prefixed with disorder and section; BM25 keyword ranking fused with the embedding ranking; and `backend/query_rewrite.py`, which adds a Gemini-written clinical version of the message to the search query (never shown to the user; the off-topic check still uses the user's own words). **Faithfulness** with the production setup: 97.2% of answer claims supported by the retrieved chunks (47/52 answers fully supported; old setup 97.0%). The judge is gemini-2.5-flash, the same model as the generator. The held-out set was written after the chunking change was chosen and has been used twice (with and without the rewrite).
 
-**Voice tone** (198 CREMA-D clips by 91 actors, not in the model's training data): 38.9% correct over six emotions (95% CI 32–46%), against 16.7% for always guessing one. It mostly hears "neutral" and misses real emotion, so the prompt treats it as an unreliable hint.
+**Voice tone** (360 CREMA-D clips by 89 actors, not in the model's training data): 42% correct over six emotions (95% CI 37–47%), against 17% for always guessing one. It mostly hears "neutral" and misses real emotion, so the prompt treats it as an unreliable hint.
 
 **Rerun:**
 

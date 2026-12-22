@@ -69,3 +69,6 @@ yarn-error.log*
 
 # Eval API-response cache
 eval/.cache/
+
+# Made by backend/export_models.py
+backend/models/

@@ -23,11 +23,12 @@ They are separate so that opening a page doesn't pay for the large machine.
   long random password.
 - **Keys** in `.env.local`, `.env` or `backend/.env`: `MONGODB_URI`, `GOOGLE_API_KEY`, `CLERK_SECRET_KEY` and
   `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. These files stay on your computer.
-- **DSM-5 index:** put your own copy of the PDF at `backend/DSM5.pdf`, then run this (about 90 seconds). The image gets
+- **DSM-5 index:** put your own copy of the PDF at `backend/DSM5.pdf`, then run this (a few minutes). The image gets
   the index, not the PDF.
 
   ```bash
-  (cd backend && ../.venv/bin/python -c "import rag")
+  .venv/bin/pip install -r requirements-build.txt
+  (cd backend && ../.venv/bin/python export_models.py && ../.venv/bin/python -c "import rag")
   ```
 
 ## 2. Deploy
@@ -44,8 +45,9 @@ repeat. `--only frontend` or `--only backend` rebuilds one part, and `--no-guest
 The backend's address is built into the site, and the backend accepts browser calls only from the site's own addresses.
 If you add a custom domain, add it to `ALLOWED_ORIGINS` in the script.
 
-**First load.** After about 15 idle minutes a service goes to sleep, and the next visitor waits while it starts. The
-backend is the slow one because it loads its models, so the site wakes it as soon as someone opens the app.
+**First load.** After about 15 idle minutes a service goes to sleep, and the next visitor waits while it starts. Most of
+that is Cloud Run reading the image, so the image leaves out PyTorch and holds compact copies of the two models. The site
+wakes the backend as soon as the homepage opens, which hides much of the wait.
 
 **Cost.** The free allowance is 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month, shared by every
 Cloud Run service on the billing account. The backend uses it up in about 25 hours of active time; the site uses it far

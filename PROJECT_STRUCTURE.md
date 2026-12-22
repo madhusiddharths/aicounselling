@@ -26,7 +26,8 @@ ai-counselling/
 ├── postcss.config.mjs         # PostCSS configuration
 ├── next-env.d.ts              # Next.js TypeScript definitions
 │
-├── requirements.txt           # Python dependencies
+├── requirements.txt           # Python dependencies of the running backend
+├── requirements-build.txt     # Adds PyTorch, for converting the models
 │
 ├── src/                       # Next.js/React Frontend
 │   ├── middleware.ts          # Next.js middleware
@@ -125,7 +126,8 @@ ai-counselling/
    ```bash
    # Install dependencies
    npm install
-   pip install -r requirements.txt
+   pip install -r requirements-build.txt
+   (cd backend && python export_models.py)
    
    # Configure environment
    cp .env.example .env

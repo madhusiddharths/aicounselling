@@ -1,0 +1,7 @@
+# For backend/export_models.py and for building the DSM-5 index. Not installed in the deployed image.
+-r requirements.txt
+onnx==1.22.0
+onnxscript==0.7.2
+PyPDF2==3.0.1
+torch==2.16.0
+transformers==5.3.0

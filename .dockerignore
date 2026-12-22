@@ -54,3 +54,6 @@ docs
 
 # DSM-5 text is copyrighted: only the prebuilt index goes in the private image
 backend/DSM5.pdf
+
+# The image build makes its own
+backend/models

@@ -78,14 +78,14 @@ def get_index(text: str, setting, built: dict):
     _, chunking, size, overlap, hybrid = setting
     if (chunking, size, overlap) == (rag.CHUNKING, rag.CHUNK_SIZE, rag.CHUNK_OVERLAP):
         base = rag._INDEX  # production index, loaded from cache
-        return base if hybrid else rag._Index(base.chunks, base.index, base.model, None)
+        return base if hybrid else rag._Index(base.chunks, base.embeddings, base.model, None)
     key = (chunking, size, overlap)
     if key not in built:
         t = time.time()
         built[key] = rag.build_index(text, size, overlap, chunking, hybrid=False)
         print(f"  built {chunking} {size}/{overlap}: {len(built[key].chunks)} chunks in {time.time() - t:.0f}s", flush=True)
     base = built[key]
-    return rag._Index(base.chunks, base.index, base.model, rag._BM25(base.chunks) if hybrid else None)
+    return rag._Index(base.chunks, base.embeddings, base.model, rag._BM25(base.chunks) if hybrid else None)
 
 
 def retrieval_metrics(items, idx, min_score):

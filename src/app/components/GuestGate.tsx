@@ -1,14 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SignInButton } from '@clerk/nextjs';
-import { GuestContext } from '@/lib/api';
+import { GuestContext, wakeBackend } from '@/lib/api';
 import Hero from './Hero';
 import SafetyNote from './SafetyNote';
 
 /** Homepage for signed-out visitors: read the notice, then continue as a guest or sign in. */
 export default function GuestGate() {
   const [isGuest, setIsGuest] = useState(false);
+
+  // Start the backend while the visitor reads the notice.
+  useEffect(wakeBackend, []);
 
   if (isGuest) {
     return (
