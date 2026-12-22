@@ -1,0 +1,15 @@
+# What scripts/deploy.py uploads to build the frontend image. Everything else, including .env files, stays local.
+*
+!Dockerfile.frontend
+!.dockerignore
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!eslint.config.mjs
+!postcss.config.mjs
+!src/
+!src/**
+!public/
+!public/**
+.DS_Store

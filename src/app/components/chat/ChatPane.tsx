@@ -15,8 +15,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import type { JSX } from 'react';
-import axios from "axios";
-import { useUser } from '@clerk/nextjs';
+import { useIsGuest, usePostToBackend } from '@/lib/api';
 
 
 /* ---------- Strong types ---------- */
@@ -38,6 +37,18 @@ type ChatPaneProps = {
 };
 
 /* ---------- Helpers ---------- */
+
+/** The last few question and answer pairs, within the backend's limits. */
+function recentTurns(messages: Message[]): { user: string; assistant: string }[] {
+  const turns: { user: string; assistant: string }[] = [];
+  messages.forEach((m, i) => {
+    const next = messages[i + 1];
+    if (m.sender === 'user' && next?.sender === 'assistant') {
+      turns.push({ user: m.text.slice(0, 2000), assistant: next.text.slice(0, 2000) });
+    }
+  });
+  return turns.slice(-6);
+}
 
 function linkifyText(s: string): string {
   const urlRegex =
@@ -108,7 +119,8 @@ export default function ChatPane({
   const [loading, setLoading] = useState<boolean>(false);
 
   const listRef = useRef<HTMLDivElement>(null);
- const {user } = useUser();
+  const postToBackend = usePostToBackend();
+  const isGuest = useIsGuest();
   // simple id generator
   const nextId = useMemo(() => {
     let n = 0;
@@ -198,16 +210,15 @@ const handleSend = async (text: string): Promise<void> => {
   setInput('');
   setLoading(true);
 
-  const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
-
   try {
     // Call backend
-    const res = await axios.post(`${FASTAPI_BASE_URL}/respond`, null, {
-
-      params: { msg: trimmed, user_id: user?.id },
+    const data = await postToBackend('/respond', {
+      message: trimmed,
+      // Guest chats aren't saved on the server, so send the recent conversation along.
+      ...(isGuest ? { history: recentTurns(messages) } : {}),
     });
 
-    const replyText: string = res.data?.final_response || "No response generated.";
+    const replyText: string = data.final_response || "No response generated.";
 
     // Add assistant reply
     const assistantMsg: Message = {

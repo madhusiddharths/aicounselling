@@ -1,40 +1,44 @@
+# --- Convert the models. PyTorch is needed here and nowhere else. ---
+FROM python:3.12-slim AS models
+
+ENV PIP_NO_CACHE_DIR=1
+WORKDIR /app
+
+COPY requirements.txt requirements-build.txt ./
+# CPU-only torch first: the default Linux build pulls in several GB of NVIDIA libraries.
+RUN pip install --index-url https://download.pytorch.org/whl/cpu "$(grep '^torch==' requirements-build.txt)" \
+    && pip install -r requirements-build.txt
+
+COPY backend/export_models.py ./
+RUN python export_models.py
+
+
+# --- Runtime ---
+# Cloud Run reads the image over the network as files are first used, so a small image is what makes a start fast.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    HF_HOME=/app/.cache/huggingface \
-    TRANSFORMERS_CACHE=/app/.cache/huggingface
+    PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 
-# System deps for librosa/pydub audio decoding (libsndfile, ffmpeg).
-# Face emotion now runs in the browser, so OpenCV/DeepFace libs are no longer needed.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    libsndfile1 \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install -r requirements.txt
 
-# Backend code (DSM5.pdf + RAG cache, if pre-built locally, ride along)
+# Backend code plus the prebuilt DSM-5 index (backend/dsm5_*). The PDF itself is not copied.
 COPY backend/ ./backend/
+RUN python -m compileall -q backend && chmod -R a+rX backend
+# After the chmod, which would otherwise store a second copy of these large files in the image.
+COPY --from=models /app/models ./backend/models
 
-# Bake the ML models into the image layer so cold starts don't re-download them:
-# the RAG sentence-transformer + index, and the Wav2Vec2 voice-tone model (~360 MB).
-# Failures here (e.g. no network at build time) fall back to first-run download.
-RUN cd backend && python -c "import rag" \
-    && python -c "from transformers import Wav2Vec2ForSequenceClassification, Wav2Vec2FeatureExtractor; m='r-f/wav2vec-english-speech-emotion-recognition'; Wav2Vec2FeatureExtractor.from_pretrained(m); Wav2Vec2ForSequenceClassification.from_pretrained(m)" \
-    || echo "[warn] model pre-warm skipped; will download on first request"
-
-# Drop privileges
-RUN useradd --create-home --uid 10001 app && chown -R app:app /app
+# The build stops here if the DSM-5 index is missing or out of date, or a model doesn't load for the app's user.
+RUN useradd --create-home --uid 10001 app
 USER app
+WORKDIR /app/backend
+RUN python -c "import rag; from process_audio_tone import SpeechProcessor; SpeechProcessor(); print(len(rag.retrieve_chunks('panic attacks')))"
 
 EXPOSE 8000
-
-WORKDIR /app/backend
-# entrypoint.sh materializes the GCP service-account JSON from $GCP_SA_JSON (HF
-# Spaces secrets) before launching uvicorn; falls back to plain uvicorn locally.
 CMD ["sh", "entrypoint.sh"]

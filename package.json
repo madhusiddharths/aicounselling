@@ -9,33 +9,27 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@auth0/nextjs-auth0": "^4.10.0",
-    "@clerk/nextjs": "^6.33.0",
-    "@google-cloud/storage": "^7.18.0",
+    "@clerk/nextjs": "^6.39.12",
     "@vladmandic/face-api": "^1.7.15",
-    "axios": "^1.12.2",
-    "express": "^5.1.0",
-    "express-openid-connect": "^2.19.2",
-    "mongoose": "^8.18.2",
-    "next": "15.5.9",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
+    "mongodb": "^7.10.1",
+    "next": "15.5.31",
+    "react": "19.1.4",
+    "react-dom": "19.1.4",
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "svix": "^1.76.1",
-    "zod": "^4.1.11"
+    "svix": "^1.99.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
-    "@types/express": "^5.0.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.31",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

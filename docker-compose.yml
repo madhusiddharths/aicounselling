@@ -11,7 +11,7 @@ services:
     ports:
       - "8000:8000"
     # Mount Google service-account JSON read-only if you reference it via
-    # GOOGLE_APPLICATION_CREDENTIALS or TTS_CREDENTIALS in .env.
+    # GOOGLE_APPLICATION_CREDENTIALS in .env.
     # volumes:
     #   - ./gen-lang-client-XXXX.json:/secrets/gcp-sa.json:ro
     restart: unless-stopped
@@ -24,6 +24,7 @@ services:
         # Browser hits this URL directly — must be reachable from the user's machine,
         # not from inside the container network. For local dev, localhost works.
         NEXT_PUBLIC_FASTAPI_BASE_URL: ${NEXT_PUBLIC_FASTAPI_BASE_URL:-http://localhost:8000}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
     container_name: ai-counselling-frontend
     env_file:
       - .env

@@ -1,137 +1,91 @@
-# Deployment: Hugging Face Spaces (backend) + Vercel (frontend)
+# Deployment: Google Cloud Run
 
-The heavy ML backend (FastAPI + Wav2Vec2 voice-tone + sentence-transformers RAG)
-runs on a **Hugging Face Space** (free: 2 vCPU, 16 GB RAM, persistent, sleeps
-after 48h idle). The Next.js frontend runs on **Vercel**. Face emotion is now
-detected **in the browser** (face-api.js), so the backend no longer ships
-TensorFlow/DeepFace/OpenCV.
+One script puts the whole app on Cloud Run, as two services that sleep when idle:
 
----
+| Service | What it runs | Size |
+|---|---|---|
+| `aicounselling` | The Next.js site. It needs a Node server for sign-in checks, database pages and the Clerk webhook, so it can't be static files. | 1 vCPU, 512 MB |
+| `aicounselling-backend` | FastAPI with the voice-tone and retrieval models | 2 vCPU, 4 GB |
 
-## 1. Backend → Hugging Face Space (Docker SDK)
+They are separate so that opening a page doesn't pay for the large machine.
 
-### Create the Space
-1. https://huggingface.co/new-space → **SDK: Docker** → **Blank** template.
-2. Clone it locally:
-   ```bash
-   git clone https://huggingface.co/spaces/<user>/<space-name> hf-space
-   ```
-3. **First, add a `.gitignore` to the Space repo** so secrets/cruft can never be
-   committed (the Space repo does NOT inherit this project's `.gitignore`):
-   ```bash
-   cat > hf-space/.gitignore <<'EOF'
-   # NEVER commit secrets — these go in HF Space "Secrets", not git
-   .env
-   *.env
-   **/.env
-   # build/runtime cruft
-   __pycache__/
-   *.pyc
-   *.log
-   *.webm
-   EOF
-   ```
-4. Copy the backend deploy files into it. **`--exclude` the secrets/cruft** (the
-   Dockerfile only needs `requirements.txt` + `backend/`):
-   ```bash
-   cp Dockerfile requirements.txt hf-space/
-   rsync -a --exclude='.env' --exclude='__pycache__' \
-         --exclude='*.log' --exclude='test.webm' backend/ hf-space/backend/
-   ```
-   > Keep `dsm5_*.json` / `dsm5_embeddings.npy` / `DSM5.pdf` — they're the prebuilt
-   > RAG index. **Do not delete `DSM5.pdf`**: `rag.py` `_cache_valid()` calls
-   > `os.path.getsize(DSM5.pdf)` and crashes on boot if it's missing.
-5. **Track binaries with Git LFS** (HF rejects plain binary blobs). The default HF
-   `.gitattributes` covers `*.npy` but **not** `*.pdf`:
-   ```bash
-   cd hf-space && git lfs track "*.pdf" && cd ..
-   ```
-6. Create `hf-space/README.md` with this HF frontmatter at the very top:
-   ```markdown
-   ---
-   title: AI Counselling Backend
-   emoji: 🧠
-   colorFrom: indigo
-   colorTo: purple
-   sdk: docker
-   app_port: 8000
-   pinned: false
-   ---
-   ```
-7. **Authenticate git for push + LFS** (HF needs a *Write* token in git's
-   credential helper — `hf auth login` alone only sets the Python lib token):
-   ```bash
-   hf auth login --add-to-git-credential   # paste a Write token from huggingface.co/settings/tokens
-   ```
-   > If you get `batch response: Authorization error` on push, a stale keychain
-   > cred is shadowing it — clear it and retry:
-   > `printf "protocol=https\nhost=huggingface.co\n\n" | git credential-osxkeychain erase`
-8. **Verify no secret is staged, THEN commit + push** — HF builds automatically:
-   ```bash
-   cd hf-space
-   git add .
-   git status --short            # <-- confirm NO ".env" appears in this list
-   git lfs ls-files              # <-- should list DSM5.pdf + dsm5_embeddings.npy
-   git commit -m "deploy backend" && git push origin main
-   ```
-   > If you see `.env` in `git status`, stop and fix the `.gitignore` — do not commit.
+> **Use the free Gemini tier for demos with made-up conversations only.** Google's terms say not to send
+> sensitive or personal information to the unpaid tier, and reviewers may read it. Turn on billing for the
+> Gemini project before anyone uses this for real. The terms also bar medical advice and apps for under-18s.
 
-> The image now builds without the ~1 GB TensorFlow wheel, OpenCV, and the
-> DeepFace detector models (~6–8 GB → ~2.5 GB), so builds and wake-from-idle are
-> much faster.
+## 1. Before the first deploy
 
-### Set Space Secrets (Settings → Variables and secrets)
-These are the **exact** env vars the backend reads:
+- **Google Cloud:** a project with billing on, and the [gcloud CLI](https://cloud.google.com/sdk/docs/install) signed in
+  (`gcloud auth login`). Set a [budget alert](https://console.cloud.google.com/billing/budgets). It only emails you; the
+  daily caps and the limit of one instance per service are what hold spending down.
+- **Database:** in [MongoDB Atlas](https://cloud.mongodb.com), check that the cluster is running (free ones pause after 30
+  idle days) and that **Network Access** has an active `0.0.0.0/0` entry, because Cloud Run has no fixed address. Use a
+  long random password.
+- **Keys** in `.env.local`, `.env` or `backend/.env`: `MONGODB_URI`, `GOOGLE_API_KEY`, `CLERK_SECRET_KEY` and
+  `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. These files stay on your computer.
+- **DSM-5 index:** put your own copy of the PDF at `backend/DSM5.pdf`, then run this (a few minutes). The image gets
+  the index, not the PDF.
 
-| Secret | Required | Notes |
-|--------|----------|-------|
-| `GOOGLE_API_KEY` | ✅ | Gemini API key (`main.py`, `memory.py`) |
-| `GCS_BUCKET` | ✅ | GCS bucket name — `speech_to_text.py` **hard-exits** if missing |
-| `MONGODB_URI` | ✅ | MongoDB Atlas connection string |
-| `GCP_SA_JSON` | ✅ | **Full contents** of the Google service-account JSON (one secret). `entrypoint.sh` writes it to `/tmp/gcp-sa.json` and points GCS + TTS auth at it. |
-| `MONGO_DB` | optional | defaults to `coach` |
-| `MONGO_COLLECTION` | optional | defaults to `users` |
-| `USERS_BASE_PREFIX` | optional | defaults to `users/` |
-| `RECORD_SUBPATH` | optional | defaults to `audio/webm/` |
+  ```bash
+  .venv/bin/pip install -r requirements-build.txt
+  (cd backend && ../.venv/bin/python export_models.py && ../.venv/bin/python -c "import rag")
+  ```
 
-> Do **not** set `TTS_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` manually —
-> `entrypoint.sh` derives both from `GCP_SA_JSON` at startup.
+## 2. Deploy
 
-Your Space URL will be `https://<user>-<space-name>.hf.space`. Hit `/` to confirm
-the health check returns `{"status": "ok", ...}`.
+```bash
+.venv/bin/python scripts/deploy.py --project YOUR_PROJECT_ID --check   # tests the keys and database, deploys nothing
+.venv/bin/python scripts/deploy.py --project YOUR_PROJECT_ID
+```
 
----
+The script tests the database, stores the keys in Secret Manager, builds both images, deploys them, points them at each
+other and checks that they answer. It prints the site's address at the end. Run it again after any change; it is safe to
+repeat. `--only frontend` or `--only backend` rebuilds one part, and `--no-guests` makes everyone sign in.
 
-## 2. Frontend → Vercel
+The backend's address is built into the site, and the backend accepts browser calls only from the site's own addresses.
+If you add a custom domain, add it to `ALLOWED_ORIGINS` in the script.
 
-1. Import the GitHub repo into Vercel (Next.js is auto-detected; `vercel.json` is
-   already present).
-2. Set environment variables (Project → Settings → Environment Variables):
+**First load.** After about 15 idle minutes a service goes to sleep, and the next visitor waits while it starts. Most of
+that is Cloud Run reading the image, so the image leaves out PyTorch and holds compact copies of the two models. The site
+wakes the backend as soon as the homepage opens, which hides much of the wait.
 
-   | Var | Value |
-   |-----|-------|
-   | `NEXT_PUBLIC_FASTAPI_BASE_URL` | your Space URL, e.g. `https://<user>-<space>.hf.space` |
-   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | from Clerk |
-   | `CLERK_SECRET_KEY` | from Clerk |
-   | `MONGODB_URI` | same Mongo connection string |
-   | (any GCS creds your `/api/audio` + `/api/uploadVideo` routes use) | |
+**Cost.** The free allowance is 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month, shared by every
+Cloud Run service on the billing account. The backend uses it up in about 25 hours of active time; the site uses it far
+more slowly. Stored images beyond 0.5 GB cost about $0.10 per GB a month. The script keeps only the newest of each.
 
-   > `NEXT_PUBLIC_FASTAPI_BASE_URL` is **inlined into the JS bundle at build
-   > time** — after changing it you must **redeploy**, not just restart.
+## 3. Clerk
 
-3. Deploy. The browser will call the Space directly; the backend already sends
-   `Access-Control-Allow-Origin: *` (`main.py` CORS middleware), so cross-origin
-   calls from the Vercel domain work out of the box.
+1. **Restrictions:** set sign-ups to **Restricted** and invite people by email. Otherwise anyone can register and use up
+   the daily caps. Guests don't need an invitation.
+2. **Webhook:** add an endpoint at `https://YOUR-SITE/api/webhooks/clerk` for `user.created`, `user.updated` and
+   `user.deleted`. Put its signing secret in `.env.local` as `CLERK_WEBHOOK_SIGNING_SECRET` and run the script with
+   `--only frontend`. Until then, deleting an account doesn't delete that user's data.
+3. **Production instance:** the development instance works on any address but shows a Clerk one at sign-in. A production
+   instance needs a domain you own; a `run.app` address isn't accepted. To switch, change the two Clerk keys and run the
+   script again.
 
----
+## 4. Guest access
 
-## 3. Credentials note
+The script lets people try the app without signing in. To stop guests at once:
 
-`gen-lang-client-...json` (a Google **service-account key**) sits in the repo
-root as a plaintext file. Good news: it is already in `.gitignore` and was
-**never committed** (verified — not tracked, not in history), so it won't leak
-via the repo.
+```bash
+gcloud run services update aicounselling-backend --region us-central1 --update-env-vars GUEST_ACCESS=false
+```
 
-For deploy, don't upload the file — paste its contents into the `GCP_SA_JSON`
-Space secret (section 1). It can't be baked into the image anyway: the Dockerfile
-only copies `requirements.txt` + `backend/`, never the root key file.
+Then run the script with `--no-guests`, so the site stops offering it.
+
+Guests get 10 turns a day per network and 100 a day between them, out of the 300 for everyone. Change these with
+`DAILY_GUEST_LIMIT` and `DAILY_ALL_GUESTS_LIMIT`. People behind one network, such as an office, share an allowance.
+Someone who switches networks gets a new one, so the shared cap is the real limit.
+
+The caps limit model and speech costs. They don't stop someone flooding the services with requests, which still uses
+Cloud Run time. Both services running nonstop would cost about $7 a day, so set the budget alert.
+
+## 5. Clean up the old setup
+
+- Delete the Vercel project once the new site works. `vercel.json` already turns off its automatic deployments.
+- The Hugging Face Space is kept, but nothing here uses it. It has the old code, with no sign-in check or crisis guardrails.
+- Empty the old Cloud Storage bucket. It holds voice recordings, and nothing reads them now.
+- Delete the old service-account key (`gen-lang-client-...json`) in Google Cloud. Cloud Run doesn't need it.
+- Chats saved before this change have no `created_at` date, so they won't expire. Delete them in Atlas if you don't need them.
+- The DSM-5 PDF is still in this repository's git history. Removing it means rewriting the history and force-pushing.

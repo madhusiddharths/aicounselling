@@ -3,11 +3,12 @@ import os
 import time
 from typing import Dict, List
 import google.generativeai as genai
+import config
 from mongodb_fetcher import client, db_name
 
 # Configure Gemini
 genai.configure(api_key=os.getenv("GOOGLE_API_KEY", ""))
-model = genai.GenerativeModel('gemini-2.5-flash')
+model = genai.GenerativeModel(config.GEMINI_MODEL)
 
 def get_user_summary(clerk_user_id: str) -> str:
     """Fetch the current user profile summary from MongoDB."""
@@ -85,4 +86,3 @@ def update_memory_lazily(clerk_user_id: str, history_list: List[Dict]):
 
     # 4. save
     update_user_summary(clerk_user_id, new_summary)
-    print(f"Updated memory for {clerk_user_id}")

@@ -1,0 +1,15 @@
+# What `gcloud run deploy --source .` uploads. Without this file gcloud follows .gitignore,
+# which would leave out the prebuilt DSM-5 index the image needs.
+*
+!Dockerfile
+!.dockerignore
+!requirements.txt
+!requirements-build.txt
+!backend/
+!backend/*.py
+!backend/entrypoint.sh
+!backend/dsm5_chunks.json
+!backend/dsm5_embeddings.npy
+!backend/dsm5_manifest.json
+backend/__pycache__/
+backend/models/

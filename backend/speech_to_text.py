@@ -2,10 +2,7 @@ import os
 import tempfile
 import subprocess
 from io import BytesIO
-from pathlib import Path
 
-from dotenv import load_dotenv
-from google.cloud import storage
 import speech_recognition as sr
 from pydub import AudioSegment, effects
 from pydub.effects import high_pass_filter, low_pass_filter, compress_dynamic_range
@@ -13,68 +10,7 @@ from pydub.effects import high_pass_filter, low_pass_filter, compress_dynamic_ra
 # ---------- config ----------
 CHUNK_SEC = 50
 LANG = "en-US"
-MIN_SIZE_BYTES = 8192   # skip tiny/partial chunks
 # ---------------------------
-
-load_dotenv(override=True)
-
-GCS_BUCKET  = os.getenv("GCS_BUCKET")
-USERS_BASE_PREFIX = os.getenv("USERS_BASE_PREFIX", "users/")
-RECORD_SUBPATH    = os.getenv("RECORD_SUBPATH", "audio/webm/")
-
-if not GCS_BUCKET:
-    raise SystemExit("Set GCS_BUCKET in .env")
-
-def _gcs():
-    return storage.Client()
-
-def list_users(bucket_name: str, base_prefix: str):
-    client = _gcs()
-    bucket = client.bucket(bucket_name)
-    blobs = client.list_blobs(bucket, prefix=base_prefix.rstrip("/") + "/", delimiter="/")
-    
-    # Trigger listing to populate prefixes
-    for _ in blobs:
-        pass
-        
-    out = []
-    for prefix in blobs.prefixes:
-        # prefix format: users/user_xxx/
-        user_id = prefix.rstrip("/").split("/")[-1]
-        out.append(user_id)
-    return out
-
-def list_latest_objects(bucket_name: str, users_base: str, record_subpath: str, limit=50, user_id=None):
-    """Return newest objects. If user_id is provided, only for that user. Else across all."""
-    client = _gcs()
-    bucket = client.bucket(bucket_name)
-    items = []
-    
-    if user_id:
-        users = [user_id]
-    else:
-        users = list_users(bucket_name, users_base)
-
-    for user in users:
-        prefix = f"{users_base.rstrip('/')}/{user}/{record_subpath.strip('/')}/"
-        blobs = client.list_blobs(bucket, prefix=prefix)
-        for blob in blobs:
-            key, size, ts = blob.name, blob.size, blob.updated
-            if key.endswith("/") or size < MIN_SIZE_BYTES:  # skip folders & tiny chunks
-                continue
-            items.append({"Key": key, "Size": size, "LastModified": ts})
-    items.sort(key=lambda x: x["LastModified"], reverse=True)
-    return items[:limit]
-
-def download_to_temp(bucket_name: str, key: str) -> str:
-    client = _gcs()
-    bucket = client.bucket(bucket_name)
-    blob = bucket.blob(key)
-    suffix = Path(key).suffix or ".bin"
-    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
-    tmp_path = tmp.name; tmp.close()
-    blob.download_to_filename(tmp_path)
-    return tmp_path
 
 # ---- robust decode helpers ----
 def ffmpeg_decode_to_wav_bytes(in_path: str) -> bytes:
@@ -125,45 +61,6 @@ def chunk(seg: AudioSegment, seconds=CHUNK_SEC):
     step = int(seconds * 1000)
     return [seg[i:i+step] for i in range(0, len(seg), step)]
 
-# Global cache of processed keys to prevent replaying the same question across calls
-PROCESSED_AUDIO_KEYS = set()
-
-def collect_last_k_decodable(bucket: str, candidates: list[dict], k: int = 3):
-    """Try candidates newest->oldest, decode those that work (up to k), return a single concatenated AudioSegment."""
-    got = []
-    for obj in candidates:
-        key = obj["Key"]
-        
-        # Skip chunks we already processed
-        if key in PROCESSED_AUDIO_KEYS:
-            continue
-            
-        try:
-            local = download_to_temp(bucket, key)
-            raw = load_audio_robust(local)
-            got.append(raw)
-            print(f"collected: {key}")
-            
-            # Mark as processed
-            PROCESSED_AUDIO_KEYS.add(key)
-            
-            if len(got) >= k:
-                break
-        except Exception as e:
-            print(f"skip {key}: {e}")
-        finally:
-            try: os.remove(local)
-            except: pass
-            
-    if not got:
-        raise RuntimeError("No new decodable audio found.")
-        
-    # concatenate and preprocess once
-    merged = got[0]
-    for seg in got[1:]:
-        merged += seg
-    return preprocess(merged)
-
 def _recognize_segment(audio_chunk, idx: int, total: int) -> str:
     r = sr.Recognizer()
     try:
@@ -198,12 +95,6 @@ def _transcribe_segment(seg: AudioSegment) -> str:
             if text:
                 out.append(text)
     return " ".join(out).strip()
-
-
-def transcribe_latest_concat(bucket: str, k: int = 3, pool=30, user_id=None) -> str:
-    candidates = list_latest_objects(bucket, USERS_BASE_PREFIX, RECORD_SUBPATH, limit=pool, user_id=user_id)
-    merged = collect_last_k_decodable(bucket, candidates, k=k)
-    return _transcribe_segment(merged)
 
 
 def transcribe_local(local_path: str) -> str:

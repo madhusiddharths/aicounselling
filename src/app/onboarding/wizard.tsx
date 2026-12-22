@@ -9,7 +9,7 @@ import type { JSX } from 'react';
 /* ---------- Strong types (no any/unknown) ---------- */
 
 type Scale = 0 | 1 | 2 | 3 | 4;
-type AgeRange = '<18' | '18-24' | '25-35' | '40-50' | '>50';
+type AgeRange = '18-24' | '25-35' | '40-50' | '>50';
 type ModeChoice = 'text' | 'voice' | 'video';
 type YesNoPns = 'yes' | 'no' | 'prefer_not_to_say';
 type PreferenceKey = 'guided' | 'mindfulness' | 'journaling' | 'short_checkins';
@@ -28,7 +28,7 @@ type Props = {
 
 /* ---------- Constants with literal inference ---------- */
 
-const ageRanges = ['<18', '18-24', '25-35', '40-50', '>50'] as const satisfies Readonly<AgeRange[]>;
+const ageRanges = ['18-24', '25-35', '40-50', '>50'] as const satisfies Readonly<AgeRange[]>;
 
 const modeChoices = [
   { key: 'text', label: 'Text chat' },

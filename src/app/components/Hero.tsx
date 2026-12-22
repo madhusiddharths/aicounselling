@@ -1,14 +1,13 @@
 // src/app/components/Hero.tsx
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import ChatPane from './chat/ChatPane';
 import SafetyNote from './SafetyNote';
 import { useUser } from '@clerk/nextjs';
+import { useIsGuest, wakeBackend } from '@/lib/api';
 import VoiceCircle from './VoiceCircle';
 import LiveSession from './LiveSession';
-
-const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
 
 type ModeChoice = 'text' | 'voice' | 'video';
 
@@ -27,6 +26,8 @@ function coerceMode(s: string | undefined | null): ModeChoice {
 
 export default function Hero() {
   const { user, isLoaded } = useUser();
+  const isGuest = useIsGuest();
+  const canTalk = isGuest || (isLoaded && Boolean(user?.id));
 
   // Initial mode derived from user preferences, but now managed by useState
   const initialMode: ModeChoice = useMemo(() => {
@@ -38,22 +39,7 @@ export default function Hero() {
 
   const [mode, setMode] = useState<ModeChoice>(initialMode); // State for mode selection
 
-  async function processSpeech() {
-    if (!user?.id) return;
-    try {
-      const url = `${FASTAPI_BASE_URL}/process_speech?userid=${encodeURIComponent(user.id)}`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (!res.ok) {
-        console.error('Process failed:', json);
-        return;
-      }
-      console.log('process_speech response:', json);
-      // you can toast this JSON or render the answer in UI
-    } catch (e) {
-      console.error('Process request failed', e);
-    }
-  }
+  useEffect(wakeBackend, []);
 
   const modeLabels = {
     text: "Chat",
@@ -96,8 +82,8 @@ export default function Hero() {
 
           {mode === 'voice' && (
             <div className="flex min-h-full items-center justify-center p-6">
-              {isLoaded && user?.id ? (
-                <VoiceCircle userId={user.id} uploadUrl="/api/audio" />
+              {canTalk ? (
+                <VoiceCircle />
               ) : (
                 <p className="text-muted">Sign in to start a voice session.</p>
               )}
@@ -106,8 +92,8 @@ export default function Hero() {
 
           {mode === 'video' && (
             <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
-              {isLoaded && user?.id ? (
-                <LiveSession userId={user.id} />
+              {canTalk ? (
+                <LiveSession />
               ) : (
                 <p className="text-muted">Sign in to start a video session.</p>
               )}

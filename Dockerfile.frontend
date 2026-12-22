@@ -10,10 +10,11 @@ COPY src ./src
 COPY public ./public
 COPY next.config.ts tsconfig.json eslint.config.mjs postcss.config.mjs ./
 
-# Backend URL is inlined into the JS bundle at build time.
-# Override at build: --build-arg NEXT_PUBLIC_FASTAPI_BASE_URL=https://api.example.com
+# These end up in the JS sent to browsers, so they are set at build time and are not secret.
 ARG NEXT_PUBLIC_FASTAPI_BASE_URL=http://localhost:8000
-ENV NEXT_PUBLIC_FASTAPI_BASE_URL=$NEXT_PUBLIC_FASTAPI_BASE_URL
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+ENV NEXT_PUBLIC_FASTAPI_BASE_URL=$NEXT_PUBLIC_FASTAPI_BASE_URL \
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 RUN npm run build
 

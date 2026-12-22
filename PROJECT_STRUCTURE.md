@@ -9,13 +9,14 @@ ai-counselling/
 ├── .git/                      # Git repository
 │
 ├── README.md                  # Main project documentation
-├── DEPLOYMENT.md              # Deployment guide for all platforms
-├── CONTRIBUTING.md            # Contributing guidelines
+├── DEPLOY.md              # Deployment guide (Google Cloud Run)
 │
 ├── Dockerfile                 # Docker configuration for backend
 ├── Dockerfile.frontend        # Docker configuration for frontend
 ├── docker-compose.yml         # Docker Compose for local development
-├── vercel.json                # Vercel deployment configuration
+├── cloudbuild.frontend.yaml   # Builds the frontend image
+├── scripts/deploy.py          # Deploys both parts to Cloud Run
+├── vercel.json                # Turns off Vercel deployments
 │
 ├── package.json               # Node.js dependencies
 ├── package-lock.json          # Locked npm versions
@@ -25,7 +26,8 @@ ai-counselling/
 ├── postcss.config.mjs         # PostCSS configuration
 ├── next-env.d.ts              # Next.js TypeScript definitions
 │
-├── requirements.txt           # Python dependencies
+├── requirements.txt           # Python dependencies of the running backend
+├── requirements-build.txt     # Adds PyTorch, for converting the models
 │
 ├── src/                       # Next.js/React Frontend
 │   ├── middleware.ts          # Next.js middleware
@@ -41,30 +43,23 @@ ai-counselling/
 │   │   │   ├── Pricing.tsx
 │   │   │   ├── Programs.tsx
 │   │   │   ├── ModeToggle.tsx
-│   │   │   ├── VideoRecorder.tsx
 │   │   │   ├── VoiceCircle.tsx
 │   │   │   ├── CTASection.tsx
-│   │   │   ├── DebugUserConsole.tsx
 │   │   │   └── chat/          # Chat components
 │   │   │       ├── ChatPane.tsx
 │   │   │       ├── ChatComposer.tsx
 │   │   │       └── MessageBubble.tsx
 │   │   ├── api/               # API routes
-│   │   │   ├── audio/         # Audio upload endpoint
-│   │   │   ├── uploadVideo/   # Video upload endpoint
 │   │   │   └── webhooks/      # Webhook handlers
 │   │   │       └── clerk/     # Clerk authentication webhooks
 │   │   ├── actions/           # Server actions
 │   │   │   └── preferences.ts
 │   │   ├── onboarding/        # Onboarding flow
-│   │   ├── record/            # Recording page
 │   │   └── sign-in/           # Authentication pages
 │   ├── db/                    # Database utilities
-│   │   ├── users.ts           # User database functions
-│   │   └── audio.ts           # Audio database functions
-│   ├── hooks/                 # React hooks
-│   │   └── useAudioChunkUploader.tsx
+│   │   └── users.ts           # User database functions
 │   └── lib/                   # Utility libraries
+│       ├── api.ts             # Calls to the Python backend
 │       └── mongo.ts           # MongoDB connection
 │
 ├── public/                    # Static assets
@@ -79,11 +74,11 @@ ai-counselling/
 │   ├── speech_to_text.py      # Speech-to-text processing
 │   ├── process_audio_tone.py  # Audio tone analysis
 │   ├── mongodb_fetcher.py     # MongoDB helper functions
-│   ├── DSM5.pdf               # DSM-5 reference document
-│   └── document_embeddings.npy # Pre-computed embeddings for RAG
+│   ├── auth.py                # Clerk session token check
+│   ├── usage.py               # Daily caps and data expiry
+│   ├── audio_input.py         # Upload limits and decoding
+│   └── DSM5.pdf               # Your own copy (not in git); the RAG index is built from it
 │
-├── run_emotion_analysis.py    # Standalone emotion analysis script
-├── test_emotion_recognition.py # Emotion recognition tests
 
 ```
 
@@ -101,18 +96,18 @@ ai-counselling/
 - **`Dockerfile`** - Container definition for Python backend (FastAPI)
 - **`Dockerfile.frontend`** - Container definition for Node.js frontend (Next.js)
 - **`docker-compose.yml`** - Multi-container orchestration for local development
-- **`vercel.json`** - Vercel deployment configuration (frontend hosting)
+- **`scripts/deploy.py`** - Deploys the frontend and backend to Cloud Run
+- **`cloudbuild.frontend.yaml`** - Builds the frontend image
+- **`vercel.json`** - Turns off Vercel deployments
 
 ### Documentation
 - **`README.md`** - Project overview, features, and quick start
-- **`DEPLOYMENT.md`** - Detailed deployment instructions for different platforms
-- **`CONTRIBUTING.md`** - Guidelines for contributors
+- **`DEPLOY.md`** - Deployment instructions
 
 ## Frontend Structure (Next.js)
 
 - **App Router** (`src/app/`) - Page-based routing
 - **Components** - Reusable React components with TypeScript
-- **Hooks** - Custom React hooks for logic
 - **Lib** - Utility functions and database helpers
 - **API Routes** - RESTful endpoints for backend integration
 - **Database Models** - TypeScript utilities for database operations
@@ -131,7 +126,8 @@ ai-counselling/
    ```bash
    # Install dependencies
    npm install
-   pip install -r requirements.txt
+   pip install -r requirements-build.txt
+   (cd backend && python export_models.py)
    
    # Configure environment
    cp .env.example .env
@@ -143,12 +139,10 @@ ai-counselling/
    ```
 
 2. **Deploy to Production**
-   - **Frontend**: Push to GitHub → Auto-deploy to Vercel
-   - **Backend**: Deploy to Railway, Render, or your preferred platform
-   - See `DEPLOYMENT.md` for detailed instructions
+   - Run `scripts/deploy.py`, which puts both parts on Google Cloud Run
+   - See `DEPLOY.md` for detailed instructions
 
 3. **Contributing**
-   - Read `CONTRIBUTING.md`
    - Create a feature branch
    - Submit a pull request
 
@@ -156,8 +150,7 @@ ai-counselling/
 
 - The project uses **Clerk** for authentication
 - **MongoDB Atlas** for database
-- **Google Cloud Storage** for file uploads
-- **Vercel** for frontend hosting
+- **Google Cloud Run** for hosting
 - **FastAPI** serves as the AI processing backend
 
 ## What to Delete Before Upload
@@ -176,7 +169,6 @@ All of the above are already in `.gitignore` so they won't be committed.
 - ✅ All source code (src/, backend/)
 - ✅ Configuration files (package.json, requirements.txt, etc.)
 - ✅ Deployment configs (Dockerfile, docker-compose.yml, vercel.json)
-- ✅ Documentation (README.md, DEPLOYMENT.md, CONTRIBUTING.md)
 - ✅ `.env.example` (example only, not secrets)
 - ✅ `.gitignore` (excludes sensitive files automatically)
 

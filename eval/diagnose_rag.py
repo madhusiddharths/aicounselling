@@ -14,11 +14,13 @@ import re
 from collections import Counter
 
 import numpy as np
+from tokenizers import Tokenizer
 
 import common
 from common import load_jsonl
 
 import rag
+from onnx_models import MAX_TOKENS, TOKENIZER_PATH
 
 SECTIONS = ["Diagnostic Criteria", "Diagnostic Features", "Associated Features", "Prevalence",
             "Development and Course", "Risk and Prognostic Factors", "Culture-Related Diagnostic Issues",
@@ -42,13 +44,14 @@ def section_of(chunk):
 
 def main():
     idx = rag._INDEX
-    tok = idx.model.tokenizer
-    window = idx.model.max_seq_length
-    chunk_tokens = [len(tok(c, add_special_tokens=True)["input_ids"]) for c in idx.chunks]
+    tok = Tokenizer.from_file(TOKENIZER_PATH)
+    tok.no_truncation()
+    window = MAX_TOKENS
+    chunk_tokens = [len(tok.encode(c).ids) for c in idx.chunks]
     items = [it for it in load_jsonl(os.path.join(common.EVAL_DIR, "rag_set.jsonl")) if it["anchor"]]
     nchunks = [norm(c) for c in idx.chunks]
 
-    emb = idx.index.reconstruct_n(0, idx.index.ntotal)
+    emb = idx.embeddings
     rows = []
     for it in items:
         a = norm(it["anchor"])
@@ -60,12 +63,11 @@ def main():
             # Locate anchor start in raw text by its first 4 words.
             head = " ".join(it["anchor"].split()[:4])
             pos = c.find(head)
-            offsets.append(len(tok(c[:pos], add_special_tokens=False)["input_ids"]) if pos >= 0 else None)
+            offsets.append(len(tok.encode(c[:pos], add_special_tokens=False).ids) if pos >= 0 else None)
         visible = any(o is not None and o + 20 < window for o in offsets)
 
         def rank_for(query):
-            q = idx.model.encode([query], convert_to_numpy=True).astype(np.float32)
-            q /= np.linalg.norm(q)
+            q = idx.model.encode([query])
             scores = emb @ q[0]
             order = np.argsort(-scores)
             ranks = {int(i): r + 1 for r, i in enumerate(order)}

@@ -1,6 +1,6 @@
 """DSM-5 retrieval over a local PDF.
 
-Builds (or loads from cache) a sentence-transformer embedding index over the DSM-5,
+Builds (or loads from cache) an all-mpnet-base-v2 embedding index over the DSM-5,
 then retrieves chunks for a query. Cache invalidates automatically when the
 PDF, chunking config, or embedding model changes.
 
@@ -14,22 +14,13 @@ and that mixed-section chunks and lay-vs-clinical wording pushed criteria passag
 import json
 import os
 import re
-import sys
+from collections import Counter
 from dataclasses import dataclass
 from typing import Optional
 
-import faiss
 import numpy as np
-import PyPDF2
-import torch
-from sentence_transformers import SentenceTransformer
-from sklearn.feature_extraction.text import CountVectorizer
 
-if sys.platform == "darwin":
-    # macOS wheels of torch, faiss and scikit-learn each bundle their own libomp. With several loaded,
-    # torch's multithreaded encode of longer inputs segfaults (OMP pthread_mutex_init failed).
-    # One thread avoids it. Linux (the HF Space) shares one OpenMP runtime and keeps all threads.
-    torch.set_num_threads(1)
+from onnx_models import Embedder
 
 BASE_DIR = os.path.dirname(__file__)
 PDF_PATH = os.path.join(BASE_DIR, "DSM5.pdf")
@@ -50,6 +41,28 @@ SECTIONS = [
     "Differential Diagnosis", "Comorbidity", "Specifiers", "Recording Procedures", "Diagnostic Markers",
 ]
 _SECTION_RE = re.compile("|".join(re.escape(s) for s in SECTIONS))
+_WORD_RE = re.compile(r"\b[a-zA-Z][a-zA-Z]+\b")
+# scikit-learn's English stop words, which the published retrieval numbers were measured with.
+_STOP_WORDS = frozenset("""
+about above across after afterwards again against all almost alone along already also although always am among
+amongst amoungst amount an and another any anyhow anyone anything anyway anywhere are around as at back be
+became because become becomes becoming been before beforehand behind being below beside besides between beyond
+bill both bottom but by call can cannot cant co con could couldnt cry de describe detail do done down due during
+each eg eight either eleven else elsewhere empty enough etc even ever every everyone everything everywhere
+except few fifteen fifty fill find fire first five for former formerly forty found four from front full further
+get give go had has hasnt have he hence her here hereafter hereby herein hereupon hers herself him himself his
+how however hundred ie if in inc indeed interest into is it its itself keep last latter latterly least less ltd
+made many may me meanwhile might mill mine more moreover most mostly move much must my myself name namely
+neither never nevertheless next nine no nobody none noone nor not nothing now nowhere of off often on once one
+only onto or other others otherwise our ours ourselves out over own part per perhaps please put rather re same
+see seem seemed seeming seems serious several she should show side since sincere six sixty so some somehow
+someone something sometime sometimes somewhere still such system take ten than that the their them themselves
+then thence there thereafter thereby therefore therein thereupon these they thick thin third this those though
+three through throughout thru thus to together too top toward towards twelve twenty two un under until up upon
+us very via was we well were what whatever when whence whenever where whereafter whereas whereby wherein
+whereupon wherever whether which while whither who whoever whole whom whose why will with within without would
+yet you your yours yourself yourselves
+""".split())
 _NAME_CONNECTORS = {"and", "or", "of", "to", "with", "due", "the", "in", "on", "a", "for"}
 
 CHUNKS_PATH = os.path.join(BASE_DIR, "dsm5_chunks.json")
@@ -61,12 +74,14 @@ LEGACY_EMBEDDINGS = os.path.join(BASE_DIR, "document_embeddings.npy")
 @dataclass
 class _Index:
     chunks: list
-    index: faiss.IndexFlatIP
-    model: SentenceTransformer
+    embeddings: np.ndarray  # one unit-length row per chunk
+    model: Embedder
     bm25: Optional["_BM25"] = None
 
 
 def _extract_pdf_text(path: str) -> str:
+    import PyPDF2  # only needed to build the index
+
     text = []
     with open(path, "rb") as f:
         reader = PyPDF2.PdfReader(f)
@@ -134,31 +149,44 @@ class _BM25:
     """Okapi BM25 keyword scores over the chunks (catches exact clinical terms the embedder misses)."""
 
     def __init__(self, docs: list[str], k1: float = 1.5, b: float = 0.75):
-        self.cv = CountVectorizer(stop_words="english", token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z]+\b")
-        X = self.cv.fit_transform(docs).tocsr().astype(np.float32)
-        n = X.shape[0]
-        doc_len = np.asarray(X.sum(axis=1)).ravel()
-        df = np.bincount(X.indices, minlength=X.shape[1])
-        self.idf = np.log(1 + (n - df + 0.5) / (df + 0.5)).astype(np.float32)
-        rows = np.repeat(np.arange(n), np.diff(X.indptr))
-        X.data = X.data * (k1 + 1) / (X.data + k1 * (1 - b + b * doc_len[rows] / doc_len.mean()))
-        self.X = X.tocsc()
+        counts = [Counter(self._words(doc)) for doc in docs]
+        lengths = np.array([c.total() for c in counts], dtype=np.float32)
+        norms = k1 * (1 - b + b * lengths / lengths.mean())
+        postings: dict[str, list[tuple[int, int]]] = {}
+        for i, count in enumerate(counts):
+            for word, n in count.items():
+                postings.setdefault(word, []).append((i, n))
+        self.size = len(docs)
+        self.postings = {}
+        for word, hits in postings.items():
+            rows, n = np.array(hits).T
+            idf = np.log(1 + (self.size - len(rows) + 0.5) / (len(rows) + 0.5))
+            self.postings[word] = rows, (idf * n * (k1 + 1) / (n + norms[rows])).astype(np.float32)
+
+    @staticmethod
+    def _words(text: str) -> list[str]:
+        return [w for w in _WORD_RE.findall(text.lower()) if w not in _STOP_WORDS]
 
     def scores(self, query: str) -> np.ndarray:
-        terms = self.cv.transform([query]).indices
-        if len(terms) == 0:
-            return np.zeros(self.X.shape[0], dtype=np.float32)
-        return np.asarray(self.X[:, terms] @ self.idf[terms]).ravel()
+        out = np.zeros(self.size, dtype=np.float32)
+        for word in set(self._words(query)):
+            if word in self.postings:
+                rows, weights = self.postings[word]
+                out[rows] += weights
+        return out
 
 
-def _manifest(pdf_path: str) -> dict:
+def _settings() -> dict:
     return {
         "model": MODEL_NAME,
         "chunking": CHUNKING,
         "chunk_size": CHUNK_SIZE,
         "overlap": CHUNK_OVERLAP,
-        "pdf_size": os.path.getsize(pdf_path),
     }
+
+
+def _manifest(pdf_path: str) -> dict:
+    return {**_settings(), "pdf_size": os.path.getsize(pdf_path)}
 
 
 def _cache_valid(pdf_path: str) -> bool:
@@ -169,20 +197,20 @@ def _cache_valid(pdf_path: str) -> bool:
             saved = json.load(f)
     except Exception:
         return False
+    if not os.path.exists(pdf_path):
+        # Deployed images ship only the prebuilt index, so there is no PDF size to compare.
+        return {k: v for k, v in saved.items() if k != "pdf_size"} == _settings()
     return saved == _manifest(pdf_path)
 
 
-def _embed_chunks(text: str, model: SentenceTransformer, chunk_size: int, overlap: int,
+def _embed_chunks(text: str, model: Embedder, chunk_size: int, overlap: int,
                   chunking: str = CHUNKING) -> tuple[list[str], np.ndarray]:
     chunker = _section_chunks if chunking == "sections" else _chunk_text
     chunks = chunker(text, chunk_size, overlap)
-    embeddings = model.encode(chunks, convert_to_numpy=True, show_progress_bar=False, batch_size=32)
-    embeddings = embeddings.astype(np.float32)
-    faiss.normalize_L2(embeddings)
-    return chunks, embeddings
+    return chunks, model.encode(chunks)
 
 
-def _build(pdf_path: str, model: SentenceTransformer) -> tuple[list[str], np.ndarray]:
+def _build(pdf_path: str, model: Embedder) -> tuple[list[str], np.ndarray]:
     print("[rag] Building DSM-5 index (one-time, ~1-3 min)...")
     chunks, embeddings = _embed_chunks(_extract_pdf_text(pdf_path), model, CHUNK_SIZE, CHUNK_OVERLAP)
 
@@ -201,13 +229,11 @@ def build_index(text: str, chunk_size: int, overlap: int, chunking: str = CHUNKI
     return _make_index(chunks, embeddings, _INDEX.model, hybrid)
 
 
-def _make_index(chunks: list[str], embeddings: np.ndarray, model: SentenceTransformer, hybrid: bool = True) -> _Index:
-    index = faiss.IndexFlatIP(embeddings.shape[1])
-    index.add(embeddings)
-    return _Index(chunks=chunks, index=index, model=model, bm25=_BM25(chunks) if hybrid else None)
+def _make_index(chunks: list[str], embeddings: np.ndarray, model: Embedder, hybrid: bool = True) -> _Index:
+    return _Index(chunks=chunks, embeddings=embeddings, model=model, bm25=_BM25(chunks) if hybrid else None)
 
 
-def _load(model: SentenceTransformer) -> tuple[list[str], np.ndarray]:
+def _load(model: Embedder) -> tuple[list[str], np.ndarray]:
     with open(CHUNKS_PATH) as f:
         chunks = json.load(f)
     embeddings = np.load(EMBEDDINGS_PATH).astype(np.float32)
@@ -215,15 +241,16 @@ def _load(model: SentenceTransformer) -> tuple[list[str], np.ndarray]:
         raise RuntimeError(
             f"[rag] cache mismatch: {embeddings.shape[0]} embeddings vs {len(chunks)} chunks"
         )
-    faiss.normalize_L2(embeddings)
     print(f"[rag] Loaded cached index: {len(chunks)} chunks, dim {embeddings.shape[1]}")
     return chunks, embeddings
 
 
 def _init() -> _Index:
-    model = SentenceTransformer(MODEL_NAME)
+    model = Embedder()
     if _cache_valid(PDF_PATH):
         chunks, embeddings = _load(model)
+    elif not os.path.exists(PDF_PATH):
+        raise RuntimeError(f"[rag] no usable index: put your copy of the DSM-5 at {PDF_PATH} and run `python -c 'import rag'` to build it")
     else:
         # Best-effort cleanup of legacy artifact from old chunking config
         if os.path.exists(LEGACY_EMBEDDINGS):
@@ -252,20 +279,16 @@ def retrieve_scored(query: str, top_k: int = TOP_K, min_score: float = MIN_SCORE
     if not query or not query.strip():
         return []
 
-    q_emb = idx.model.encode([query], convert_to_numpy=True).astype(np.float32)
-    faiss.normalize_L2(q_emb)
+    similarity = idx.embeddings @ idx.model.encode([query])[0]
     pool = FUSION_POOL if idx.bm25 else top_k
-    scores, ids = idx.index.search(q_emb, pool)
-    dense = {int(i): float(s) for s, i in zip(scores[0], ids[0]) if 0 <= i < len(idx.chunks)}
+    dense = {int(i): float(similarity[i]) for i in np.argsort(-similarity)[:pool]}
 
     if idx.bm25 is None:
         return [(s, idx.chunks[i]) for i, s in dense.items() if s >= min_score][:top_k]
 
     gate = max(dense.values()) if dense else 0.0
     if gate_query is not None:
-        g_emb = idx.model.encode([gate_query], convert_to_numpy=True).astype(np.float32)
-        faiss.normalize_L2(g_emb)
-        gate = float(idx.index.search(g_emb, 1)[0][0][0])
+        gate = float((idx.embeddings @ idx.model.encode([gate_query])[0]).max())
     if gate < min_score:
         return []
     fused: dict[int, float] = {}
@@ -274,8 +297,7 @@ def retrieve_scored(query: str, top_k: int = TOP_K, min_score: float = MIN_SCORE
     for rank, i in enumerate(np.argsort(-idx.bm25.scores(query))[:FUSION_POOL]):
         fused[int(i)] = fused.get(int(i), 0.0) + 1 / (RRF_K + rank)
     best = sorted(fused, key=fused.get, reverse=True)[:top_k]
-    q = q_emb[0]
-    return [(dense.get(i, float(idx.index.reconstruct(i) @ q)), idx.chunks[i]) for i in best]
+    return [(float(similarity[i]), idx.chunks[i]) for i in best]
 
 
 def retrieve_chunks(query: str, top_k: int = TOP_K, min_score: float = MIN_SCORE,
@@ -283,10 +305,7 @@ def retrieve_chunks(query: str, top_k: int = TOP_K, min_score: float = MIN_SCORE
     """Return the top chunks for query (see retrieve_scored)."""
     hits = retrieve_scored(query, top_k, min_score, gate_query=gate_query)
 
-    if hits:
-        top_score = hits[0][0]
-        print(f"[rag] q={query[:60]!r} top={top_score:.3f} hits={len(hits)}")
-    else:
-        print(f"[rag] q={query[:60]!r} no hits above {min_score}")
+    # Never log the query: it is what the user said.
+    print(f"[rag] hits={len(hits)}")
 
     return [chunk for _, chunk in hits]
