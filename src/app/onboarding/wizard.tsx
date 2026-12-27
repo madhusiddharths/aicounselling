@@ -171,7 +171,7 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
   /* ---------- UI ---------- */
 
   const CrisisCard = (): JSX.Element => (
-    <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-red-800">
+    <div role="alert" className="notice mt-4">
       <p className="font-semibold">If you are in immediate danger, please seek urgent help now.</p>
       <ul className="mt-2 list-disc pl-5 text-sm">
         <li>Call your local emergency number.</li>
@@ -181,31 +181,31 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
   );
 
   return (
-    <div className="px-4 pb-28">
+    <div className="pb-32">
       {/* Top bar */}
-      <div className="w-full pl-0 pr-4 flex items-center gap-2 mt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Go back"
-          className="inline-flex items-center justify-center rounded-lg w-[40px] h-[40px] text-zinc-900 hover:text-zinc-600"
-          disabled={step === 0}
-        >
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-        </button>
-        <div className="relative h-[6px] w-full bg-gray-200 rounded-full">
-          <div
-            className="absolute top-0 left-0 h-full bg-emerald-600 rounded-full transition-all duration-300"
-            style={{ width: `${pct}%` }}
-          />
+      <div className="sticky top-0 z-10 border-b border-line-2 bg-canvas">
+        <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Go back"
+            className="btn -ml-2 w-11 px-0 text-muted enabled:hover:text-ink"
+            disabled={step === 0}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <div className="h-0.5 w-full bg-line-2">
+            <div className="h-full bg-signal" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="label shrink-0">{step + 1} of {totalSteps}</span>
         </div>
       </div>
 
       {/* Steps */}
-      <div className="mt-6 space-y-6">
+      <div className="mx-auto mt-8 max-w-2xl space-y-6 px-4">
         {/* 1 — Name & Age */}
         {step === 0 && (
           <section className="space-y-6">
@@ -214,7 +214,7 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
               <input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="mt-2 w-full rounded border px-3 py-2"
+                className="field mt-2"
                 placeholder="Your name"
               />
             </div>
@@ -227,9 +227,8 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                     key={a}
                     type="button"
                     onClick={() => setAgeRange(a)}
-                    className={`rounded-lg px-3 py-2 border text-sm ${
-                      ageRange === a ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white border-zinc-300'
-                    }`}
+                    aria-pressed={ageRange === a}
+                    className="choice"
                   >
                     {a}
                   </button>
@@ -250,9 +249,8 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                     key={v}
                     type="button"
                     onClick={() => setImmediateDanger(v)}
-                    className={`rounded-lg px-3 py-2 border text-sm capitalize ${
-                      immediateDanger === v ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white border-zinc-300'
-                    }`}
+                    aria-pressed={immediateDanger === v}
+                    className="choice capitalize"
                   >
                     {v.replaceAll('_', ' ')}
                   </button>
@@ -269,9 +267,8 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                     key={s}
                     type="button"
                     onClick={() => setSelfHarmThoughts(s as Scale)}
-                    className={`rounded-lg px-3 py-2 border text-sm ${
-                      selfHarmThoughts === s ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white border-zinc-300'
-                    }`}
+                    aria-pressed={selfHarmThoughts === s}
+                    className="choice"
                   >
                     {scaleLabelsDefault[s]}
                   </button>
@@ -284,22 +281,21 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
         {/* 3 — Mode */}
         {step === 2 && (
           <section className="space-y-4">
-            <h2 className="text-lg font-semibold">How do you want to check in today?</h2>
+            <h2 className="text-xl font-semibold text-ink-hi">How do you want to check in today?</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {modeChoices.map((m) => (
                 <button
                   key={m.key}
                   type="button"
                   onClick={() => setMode(m.key)}
-                  className={`rounded-lg px-3 py-3 border text-sm ${
-                    mode === m.key ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white border-zinc-300'
-                  }`}
+                  aria-pressed={mode === m.key}
+                  className="choice"
                 >
                   {m.label}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-zinc-500">Tip: You can switch anytime.</p>
+            <p className="text-xs text-muted">Tip: You can switch anytime.</p>
           </section>
         )}
 
@@ -311,7 +307,7 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
               <textarea
                 value={concernsText}
                 onChange={(e) => setConcernsText(e.target.value)}
-                className="mt-2 w-full rounded border px-3 py-2"
+                className="field mt-2"
                 rows={3}
                 placeholder="(Optional) A sentence or two…"
               />
@@ -325,9 +321,8 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                     key={c}
                     type="button"
                     onClick={() => toggleConcern(c)}
-                    className={`rounded-full px-3 py-1.5 text-sm border ${
-                      concerns.includes(c) ? 'bg-emerald-100 border-emerald-400 text-emerald-800' : 'bg-white border-zinc-300'
-                    }`}
+                    aria-pressed={concerns.includes(c)}
+                    className="choice"
                   >
                     {c}
                   </button>
@@ -340,7 +335,7 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
               <textarea
                 value={goalsText}
                 onChange={(e) => setGoalsText(e.target.value)}
-                className="mt-2 w-full rounded border px-3 py-2"
+                className="field mt-2"
                 rows={3}
                 placeholder="(Optional) One or two changes…"
               />
@@ -412,7 +407,7 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                   <input
                     value={substances[k]}
                     onChange={(e) => setSubstances({ ...substances, [k]: e.target.value })}
-                    className="mt-2 w-full rounded border px-3 py-2"
+                    className="field mt-2"
                     placeholder="e.g., 2 cups/day"
                   />
                 </div>
@@ -439,9 +434,8 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                     key={key}
                     type="button"
                     onClick={() => togglePref(key)}
-                    className={`rounded-full px-3 py-1.5 text-sm border ${
-                      preferences.includes(key) ? 'bg-emerald-100 border-emerald-400 text-emerald-800' : 'bg-white border-zinc-300'
-                    }`}
+                    aria-pressed={preferences.includes(key)}
+                    className="choice"
                   >
                     {label}
                   </button>
@@ -456,9 +450,8 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
                     key={v}
                     type="button"
                     onClick={() => setNudges(v)}
-                    className={`rounded-lg px-3 py-2 border text-sm ${
-                      nudges === v ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white border-zinc-300'
-                    }`}
+                    aria-pressed={nudges === v}
+                    className="choice"
                   >
                     {v}
                   </button>
@@ -470,15 +463,17 @@ export default function OnboardingWizard({ defaultName, action }: Props) {
       </div>
 
       {/* Fixed bottom CTA */}
-      <div className="fixed bottom-0 left-0 right-0 px-8 py-6 bg-white shadow-[0_-4px_8px_-1px_rgba(0,0,0,0.1)] md:max-w-[640px] md:mx-auto">
-        <button
-          type="button"
-          onClick={step === totalSteps - 1 ? onSubmit : onContinue}
-          className="w-full bg-zinc-950 text-white rounded-[10px] py-4 font-medium transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={immediateDanger === 'yes' && step === 1}
-        >
-          {step === totalSteps - 1 ? 'Finish' : 'Continue'}
-        </button>
+      <div className="fixed inset-x-0 bottom-0 border-t border-line-2 bg-canvas">
+        <div className="mx-auto max-w-2xl px-4 py-4">
+          <button
+            type="button"
+            onClick={step === totalSteps - 1 ? onSubmit : onContinue}
+            className="btn btn-primary w-full"
+            disabled={immediateDanger === 'yes' && step === 1}
+          >
+            {step === totalSteps - 1 ? 'Finish' : 'Continue'}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -494,7 +489,7 @@ function Area(props: { label: string; value: string; setValue: (v: string) => vo
       <textarea
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="mt-2 w-full rounded border px-3 py-2"
+        className="field mt-2"
         rows={3}
       />
     </div>
@@ -514,7 +509,7 @@ function ScaleGroup<
   const { title, items, value, setValue, scaleLabels = scaleLabelsDefault } = props;
   return (
     <section className="space-y-4">
-      <h3 className="text-lg font-semibold">{title}</h3>
+      <h3 className="text-xl font-semibold text-ink-hi">{title}</h3>
       {items.map(([key, label]) => (
         <div key={key}>
           <p className="text-sm">{label}</p>
@@ -524,9 +519,8 @@ function ScaleGroup<
                 key={s}
                 type="button"
                 onClick={() => setValue(key, s as Scale)}
-                className={`rounded-lg px-3 py-2 border text-sm ${
-                  value[key] === s ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white border-zinc-300'
-                }`}
+                aria-pressed={value[key] === s}
+                className="choice"
               >
                 {scaleLabels[s]}
               </button>

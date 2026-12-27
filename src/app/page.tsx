@@ -25,12 +25,10 @@ export default async function Page() {
   }
 
   return (
-    <div className="min-h-screen bg-sunset flex flex-col">
+    <div className="flex min-h-dvh flex-col">
       <DebugUserConsole />
       <Navbar />
-      <div>
-        <Hero />
-      </div>
+      <Hero />
     </div>
   );
 }

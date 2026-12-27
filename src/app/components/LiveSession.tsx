@@ -215,58 +215,51 @@ export default function LiveSession({ userId }: Props) {
     }, []);
 
     return (
-        <div className="flex flex-col items-center gap-6 w-full h-full p-4 relative">
-            <div className="relative w-full max-w-3xl aspect-video bg-black/40 rounded-3xl overflow-hidden shadow-2xl ring-1 ring-white/10 backdrop-blur-sm">
+        // Width follows viewport height so the 16:9 preview and its button fit the pane without scrolling.
+        <div className="flex w-full max-w-[clamp(18rem,calc((100dvh-32rem)*16/9),42rem)] flex-col items-center gap-5">
+            <div className="relative aspect-video w-full overflow-hidden rounded-ui border border-line-2 bg-canvas">
                 <video
                     ref={videoRef}
                     muted
                     playsInline
-                    className="w-full h-full object-cover transform scale-x-[-1]" // mirror effect
+                    className="h-full w-full scale-x-[-1] object-cover" // mirror effect
                 />
 
+                {!isSessionActive && (
+                    <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-muted">
+                        Your camera preview appears here. Video stays in your browser; only the audio and the expression labels are sent.
+                    </p>
+                )}
+
                 {/* Status Overlay */}
-                <div className="absolute top-4 left-4 px-4 py-2 bg-black/40 backdrop-blur-md rounded-full border border-white/10 text-white/90 text-sm font-medium flex items-center gap-2 shadow-lg">
-                    <div className={`w-2.5 h-2.5 rounded-full ${isSessionActive ? 'bg-red-500 animate-pulse shadow-[0_0_10px_#ef4444]' : 'bg-slate-500'}`} />
+                <div role="status" className="absolute left-3 top-3 flex items-center gap-2 rounded-ui border border-line-2 bg-canvas/90 px-2.5 py-1 font-mono text-xs text-ink">
+                    <span aria-hidden="true" className={`h-1.5 w-1.5 ${isSessionActive ? 'bg-signal' : 'bg-faint'}`} />
                     {status}
                 </div>
 
                 {liveEmotion && isSessionActive && (
-                    <div className="absolute top-4 right-4 px-4 py-2 bg-black/40 backdrop-blur-md rounded-full border border-white/10 text-white/90 text-sm font-medium shadow-lg">
+                    <div className="absolute right-3 top-3 rounded-ui border border-line-2 bg-canvas/90 px-2.5 py-1 font-mono text-xs text-ink">
                         {liveEmotion}
                     </div>
                 )}
             </div>
 
             {reply && !isSessionActive && (
-                <div className="w-full max-w-3xl px-6 py-4 bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 text-white/90 text-base leading-relaxed shadow-lg whitespace-pre-wrap">
+                <div className="w-full whitespace-pre-wrap border-l-2 border-signal pl-4 text-base leading-relaxed text-ink">
                     {reply}
                 </div>
             )}
 
-            <div className="flex gap-4">
-                {!isSessionActive ? (
-                    <button
-                        onClick={startSession}
-                        className="btn-primary flex items-center gap-2 text-lg"
-                    >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                        Start Live Session
-                    </button>
-                ) : (
-                    <button
-                        onClick={stopSession}
-                        className="px-8 py-3 rounded-full bg-red-500/80 hover:bg-red-600 text-white font-medium text-lg shadow-lg shadow-red-500/20 transition-all hover:scale-105 active:scale-95 flex items-center gap-2 backdrop-blur-md border border-red-400/20"
-                    >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
-                        </svg>
-                        End & Response
-                    </button>
-                )}
-            </div>
+            {!isSessionActive ? (
+                <button type="button" onClick={startSession} className="btn btn-primary">
+                    Start live session
+                </button>
+            ) : (
+                <button type="button" onClick={stopSession} className="btn btn-line">
+                    <span aria-hidden="true" className="h-2.5 w-2.5 bg-signal" />
+                    End and get response
+                </button>
+            )}
         </div>
     );
 }

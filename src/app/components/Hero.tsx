@@ -3,10 +3,9 @@
 
 import { useState, useMemo } from 'react';
 import ChatPane from './chat/ChatPane';
-import ModeToggle from './ModeToggle';
+import SafetyNote from './SafetyNote';
 import { useUser } from '@clerk/nextjs';
 import VoiceCircle from './VoiceCircle';
-import VideoRecorder from './VideoRecorder';
 import LiveSession from './LiveSession';
 
 const FASTAPI_BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_BASE_URL || 'http://localhost:8000';
@@ -63,75 +62,61 @@ export default function Hero() {
   };
 
   return (
-    <section className="relative flex min-h-screen flex-col items-center justify-center pt-24 pb-12 px-4">
-      {/* Background Mesh (defined in globals.css) */}
-      <div className="bg-mesh" />
+    <main className="wrap flex flex-1 flex-col gap-6 py-8 sm:py-10">
+      <header className="rule-head">
+        <h1 className="text-3xl font-semibold tracking-tight text-ink-hi sm:text-[2.75rem] sm:leading-tight">
+          How are you feeling?
+        </h1>
+        <p className="mt-2 text-muted">
+          I&apos;m here to listen, whether you want to chat, talk, or share face-to-face.
+        </p>
+      </header>
 
-      <div className="w-full max-w-4xl mx-auto flex flex-col items-center text-center space-y-8 z-10">
-
-        {/* Header */}
-        <div className="space-y-4 max-w-2xl">
-          <h1 className="text-5xl md:text-6xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-b from-white to-white/60">
-            How are you feeling?
-          </h1>
-          <p className="text-lg text-white/60 font-light">
-            I&apos;m here to listen, whether you want to chat, talk, or share face-to-face.
-          </p>
-        </div>
-
-        {/* Mode Selector - Tabs */}
-        <div className="p-1 glass-pill inline-flex items-center gap-1">
+      <section className="pane flex h-[clamp(28rem,calc(100dvh-22rem),44rem)] flex-col overflow-hidden">
+        <div className="pane-bar shrink-0" role="group" aria-label="How to talk">
           {(['text', 'voice', 'video'] as const).map((m) => (
             <button
               key={m}
+              type="button"
+              aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={`
-                px-6 py-2 rounded-full text-sm font-medium transition-all duration-300
-                ${mode === m
-                  ? 'bg-white/10 text-white shadow-sm'
-                  : 'text-white/40 hover:text-white/70 hover:bg-white/5'}
-              `}
+              className={`-mb-px h-11 flex-1 whitespace-nowrap border-b-2 px-2 font-mono text-[13px] transition-colors sm:flex-none sm:px-6 ${
+                mode === m
+                  ? 'border-signal text-ink-hi'
+                  : 'border-transparent text-muted hover:text-ink'
+              }`}
             >
               {modeLabels[m]}
             </button>
           ))}
         </div>
 
-        {/* Main Content Area */}
-        <div className="w-full transition-all duration-500 ease-in-out transform">
-          {mode === 'text' && (
-            <div className="glass-panel w-full max-w-3xl mx-auto h-[600px] overflow-hidden flex flex-col p-1">
-              <ChatPane />
-            </div>
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {mode === 'text' && <ChatPane />}
 
           {mode === 'voice' && (
-            <div className="glass-panel w-full max-w-md mx-auto p-8 flex flex-col items-center gap-6 min-h-[400px] justify-center">
+            <div className="flex min-h-full items-center justify-center p-6">
               {isLoaded && user?.id ? (
-                <>
-                  <VoiceCircle userId={user.id} uploadUrl="/api/audio" />
-                </>
+                <VoiceCircle userId={user.id} uploadUrl="/api/audio" />
               ) : (
-                <div className="text-center space-y-4">
-                  <p className="text-white/60">Sign in to start a voice session.</p>
-                  {/* Suggest signing in */}
-                </div>
+                <p className="text-muted">Sign in to start a voice session.</p>
               )}
             </div>
           )}
 
           {mode === 'video' && (
-            <div className="glass-panel w-full max-w-4xl mx-auto p-4 md:p-8 min-h-[500px] flex items-center justify-center">
+            <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
               {isLoaded && user?.id ? (
                 <LiveSession userId={user.id} />
               ) : (
-                <p className="text-white/60">Sign in to start a video session.</p>
+                <p className="text-muted">Sign in to start a video session.</p>
               )}
             </div>
           )}
         </div>
+      </section>
 
-      </div>
-    </section>
+      <SafetyNote />
+    </main>
   );
 }
