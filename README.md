@@ -1,6 +1,6 @@
-# AI-Counselling: Virtual Mental Health Companion
+# Serenity AI — Multimodal Mental-Health Companion
 
-AI-Counselling is a virtual mental-health companion designed to support users through text, voice, and video. It leverages advanced AI to analyze facial expressions, vocal tone, and text sentiment, providing empathetic reflections, grounding exercises, and supportive guidance.
+Serenity AI is a virtual mental-health companion designed to support users through text, voice, and video. It leverages advanced AI to analyze facial expressions, vocal tone, and text sentiment, providing empathetic reflections, grounding exercises, and supportive guidance.
 
 > [!IMPORTANT]
 > This application is not a substitute for professional therapy. It is designed to complement care and encourage seeking licensed help when appropriate.
